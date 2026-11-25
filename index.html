@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Genesis Lab · Genius Makers 第一章</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="hud" role="region" aria-label="体验界面">
+    <div id="hud-top">
+      <div id="scene-badge" class="badge">CHAPTER 1 · GENESIS (1958–1971)</div>
+      <div id="hud-top-actions" class="hud-top-actions" role="navigation" aria-label="章节导航"></div>
+    </div>
+    <div id="hover-tooltip" class="hover-tooltip" role="status" aria-live="polite"></div>
+    <div id="modal-host"></div>
+    <div id="drawer-host"></div>
+    <div id="hud-bottom">
+      <div id="subtitle-bar" class="subtitle" aria-live="polite"></div>
+      <div id="status-line" class="status"></div>
+      <div id="workbench-bar" class="workbench-bar" role="toolbar" aria-label="实验台操作栏"></div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
