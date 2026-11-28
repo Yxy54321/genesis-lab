@@ -90,7 +90,7 @@ export class ExperienceRuntime {
       const saved = window.localStorage?.getItem('gm_ch1_art_style');
       if (saved && ART_STYLE_IDS.includes(saved)) return saved;
     } catch {}
-    return 'illustration';
+    return 'watercolor';
   }
 
   setArtStyle(styleId, { persist = true } = {}) {
