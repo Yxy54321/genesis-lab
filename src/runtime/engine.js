@@ -86,22 +86,13 @@ export class ExperienceRuntime {
     const paramStyle = this.params.get('style');
     if (paramStyle && ART_STYLE_IDS.includes(paramStyle)) return paramStyle;
     if (this.isCapture || this.isTest) return 'kodachrome';
-    try {
-      const saved = window.localStorage?.getItem('gm_ch1_art_style');
-      if (saved && ART_STYLE_IDS.includes(saved)) return saved;
-    } catch {}
     return 'watercolor';
   }
 
-  setArtStyle(styleId, { persist = true } = {}) {
+  setArtStyle(styleId) {
     if (!ART_STYLE_IDS.includes(styleId)) return false;
     this._clearHoverAffordance();
     this.artStyles.setStyle(styleId, this.scene);
-    if (persist && !this.isCapture && !this.isTest) {
-      try {
-        window.localStorage?.setItem('gm_ch1_art_style', styleId);
-      } catch {}
-    }
     this.emit('art_style_change', { style: styleId });
     this.shell?.renderTopBar?.();
     if (this.shell?.openDrawer === 'styles' || this.shell?.openDrawer === 'settings') {
@@ -366,7 +357,7 @@ export class ExperienceRuntime {
     window.__gm = {
       goto: (sceneId, beatId) => this.goto(sceneId, beatId),
       do: (action) => this.doAction(action),
-      setStyle: (styleId) => this.setArtStyle(styleId, { persist: false }),
+      setStyle: (styleId) => this.setArtStyle(styleId),
       style: () => this.artStyles.styleId,
       state: () => ({
         scene: this.activeSceneId,
