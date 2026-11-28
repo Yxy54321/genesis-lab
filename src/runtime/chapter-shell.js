@@ -264,12 +264,12 @@ export class ChapterShell {
       this.drawerHostEl.innerHTML = `
         <div class="archival-modal archive-modal" role="dialog" aria-label="3D 实时美术风格切换">
           <div class="modal-head">
-            <span>3D 实时美术风格画廊 · 点击任意画风即时重绘当前场景</span>
+            <span>3D 与 UI 实时美术风格画廊 · 点击任意画风同步切换场景与界面</span>
             <button type="button" class="modal-close" data-shell="close">关闭 [Esc]</button>
           </div>
           <div class="prov-body">
             <div class="style-gallery-grid">${cards}</div>
-            <div class="style-hint mono">提示：关闭抽屉后按键盘 <strong>[G]</strong> 可在 3D 实景中一键轮换全部 4 种画风，实时对比笔触、勾线与纸张肌理；所有物理交互与世界模型状态 100% 保持连续。</div>
+            <div class="style-hint mono">提示：关闭抽屉后按键盘 <strong>[G]</strong> 可在 3D 实景中一键轮换全部 4 种画风，3D 笔触材质与 HUD / 卡片弹窗风格同步切换；所有物理交互与世界模型状态 100% 保持连续。</div>
           </div>
         </div>
       `;

@@ -155,10 +155,15 @@ vec4 analyzeGeometry(vec2 uv, vec2 px, out float outCenterD) {
   float gxD = -dUL - 2.0 * dL - dDL + dUR + 2.0 * dR + dDR;
   float gyD = -dDL - 2.0 * dD - dDR + dUL + 2.0 * dU + dUR;
 
+  // Second-derivative depth discontinuity (Laplacian) eliminates false grazing-plane edges
+  // on flat distant bay water & floors while preserving 100% of real 3D silhouettes and creases!
+  float lapX = abs(dL + dR - 2.0 * dC);
+  float lapY = abs(dU + dD - 2.0 * dC);
+  float relDepthDisc = (lapX + lapY) / max(0.32, dC * 0.22);
   float relDepthGrad = length(vec2(gxD, gyD)) / max(0.45, dC * 0.52);
   // Smoothly fade depth edges past 34m..62m so distant Chesapeake Bay horizon stays silky misty!
   float distFade = 1.0 - smoothstep(34.0, 62.0, dC);
-  float fineDepthEdge = smoothstep(0.13, 0.39, relDepthGrad) * distFade;
+  float fineDepthEdge = smoothstep(0.13, 0.39, relDepthGrad) * smoothstep(0.06, 0.24, relDepthDisc) * distFade;
 
   // Wider 1.7px tap ONLY where a foreground hero occludes much deeper background -> calligraphic thick/thin nib weight!
   vec2 wPx = px * 1.7;
@@ -167,7 +172,7 @@ vec4 analyzeGeometry(vec2 uv, vec2 px, out float outCenterD) {
   float dWU = sampleLinearDepth(uv + vec2(0.0,  wPx.y));
   float dWD = sampleLinearDepth(uv + vec2(0.0, -wPx.y));
   float maxBgJump = max(max(dWL - dC, dWR - dC), max(dWU - dC, dWD - dC)) / max(0.45, dC * 0.45);
-  float boldHeroSil = smoothstep(0.38, 0.95, maxBgJump) * distFade;
+  float boldHeroSil = smoothstep(0.38, 0.95, maxBgJump) * smoothstep(0.08, 0.28, relDepthDisc) * distFade;
 
   // Detect foreground edges facing top-left warm key light (for sunlit gouache rim-light pop!)
   float rimSignal = max(0.0, (dL - dC) + (dU - dC)) / max(0.45, dC * 0.45);
@@ -267,15 +272,17 @@ void main() {
     tempTint = mix(tempTint, sunlitGouache, smoothstep(0.45, 0.88, l));
     col *= tempTint;
 
-    // Gentle sunlit golden editorial bounce from upper-left window direction
+    // Gentle sunlit golden editorial bounce from upper-left window direction (masked off printed ink text)
     float sunWash = smoothstep(0.95, -0.55, vpos.x * 0.6 + vpos.y * 0.45);
-    col += vec3(0.022, 0.016, 0.004) * sunWash * smoothstep(0.18, 0.72, l);
+    col += vec3(0.022, 0.016, 0.004) * sunWash * smoothstep(0.18, 0.72, l) * (1.0 - textPreserve * 0.82);
 
     // Subtle opaque gouache value stepping (keeps gradients painterly without harsh posterization)
     float qL = floor(l * 8.5 + 0.5) / 8.5;
     col = mix(col, col * (qL / max(0.05, l)), 0.13 * (1.0 - textPreserve));
-    // Warm walnut-ink shadow floor (eliminates sterile CG black)
-    col = mix(vec3(0.10, 0.082, 0.075), col, 0.92) + vec3(0.010, 0.008, 0.003);
+    // Warm walnut-ink shadow floor (eliminates sterile CG black) + anchor fine dark printed ink on sunlit paper
+    col = mix(vec3(0.10, 0.082, 0.075), col, 0.92) + vec3(0.010, 0.008, 0.003) * (1.0 - textPreserve * 0.80);
+    float illusInkAnchor = textPreserve * smoothstep(0.74, 0.24, luma(base));
+    col = mix(col, col * 0.85, illusInkAnchor * 0.44);
 
     // 4. Crisp Sunlit Cream-Gouache Rim Pop on key-lit hero edges!
     col = mix(col, vec3(1.0, 0.965, 0.86), topLeftRim * 0.24 * smoothstep(0.20, 0.75, l));
@@ -310,11 +317,15 @@ void main() {
   // STYLE 2: 300GSM ARCHIVAL STORYBOOK WATERCOLOR (Wet-on-Wet + 2B Pencil)
   // =========================================================================
   if (uStyleMode == 2) {
-    // 1. Organic Fluid-Warped Wet Wash (masked smoothly off high-frequency text so words remain effortless to read!)
+    // Atmospheric horizon distance fade: preserves 100% of indoor scenes & S8 pilings/boat (<=27m),
+    // while dissolving grazing far-horizon water/sky boundaries into silky Winslow Homer mist!
+    float farHorizonFade = 1.0 - smoothstep(30.0, 52.0, centerD);
+
+    // 1. Organic Fluid-Warped Wet Wash (masked smoothly off high-frequency text & far grazing horizon!)
     vec2 flowWarp = vec2(
       fbmPaper(fragPx * 0.022 + 1.3) - 0.5,
       fbmPaper(fragPx * 0.022 + 17.9) - 0.5
-    ) * px * 3.2 * (1.0 - textPreserve * 0.92);
+    ) * px * 3.2 * (1.0 - textPreserve * 0.92) * (0.30 + 0.70 * farHorizonFade);
     vec2 wUv = vUv + flowWarp;
 
     // Tight pigment sample + wide wet-wash spread (for authentic drying tide-line edge darkening!)
@@ -341,12 +352,14 @@ void main() {
     vec3 coolGlaze = vec3(0.76, 0.84, 0.95);
     vec3 warmGlaze = vec3(1.04, 1.01, 0.93);
     col *= mix(coolGlaze, warmGlaze, smoothstep(0.18, 0.74, wl));
-    // Watercolor washes let cream paper glow softly through light values
-    col = mix(col, paper300g, 0.08 + smoothstep(0.68, 0.98, wl) * 0.16);
+    // Watercolor washes let cream paper glow softly through light values (while keeping printed ink crisp!)
+    col = mix(col, paper300g, (0.08 + smoothstep(0.68, 0.98, wl) * 0.16) * (1.0 - textPreserve * 0.85));
+    float wcInkAnchor = textPreserve * smoothstep(0.76, 0.24, luma(base));
+    col = mix(col, col * 0.80, wcInkAnchor * 0.50);
 
-    // 3. TRUE Wet-on-Wet Drying Pigment Tide-Line ("Coffee-Ring" Edge Pooling in Local Hue!)
+    // 3. TRUE Wet-on-Wet Drying Pigment Tide-Line ("Coffee-Ring" Edge Pooling in Local Hue, dissolved at distant horizon!)
     float washDelta = length(tightWash - wideWash);
-    float tideLine = clamp(smoothstep(0.055, 0.22, washDelta) * 0.78 + depthEdge * 0.55, 0.0, 1.0);
+    float tideLine = clamp(smoothstep(0.055, 0.22, washDelta) * 0.78 + depthEdge * 0.55, 0.0, 1.0) * farHorizonFade;
     // Pigment concentrates and deepens in saturation along wet edges
     vec3 pooledCol = adjustSat(col * 0.76, 1.32);
     col = mix(col, pooledCol, tideLine * (0.46 + (paperMed - 0.5) * 0.22) * (1.0 - textPreserve * 0.65));
@@ -359,13 +372,13 @@ void main() {
     // Directional cold-press cotton tooth micro-relief across the whole painting
     col += paperRelief * 0.115 * vec3(1.0, 0.98, 0.94);
 
-    // 5. Delicate Broken 2B Graphite Pencil Underdrawing (skips over cotton paper dimples, soft double sketch pass!)
+    // 5. Delicate Broken 2B Graphite Pencil Underdrawing (skips over cotton paper dimples, fades cleanly at far horizon!)
     float dummyD2 = 1.0;
     vec4 geomSketch2 = analyzeGeometry(edgeUv + vec2(1.7, -1.1) * px, px * 1.05, dummyD2);
     float pencilTooth = smoothstep(0.26, 0.78, paperFine);
-    float pencilCore = depthEdge * 0.52 * pencilTooth;
-    float pencilGhost = geomSketch2.x * 0.22 * smoothstep(0.32, 0.82, paperMed);
-    float pencilCrease = colorEdge * 0.13 * pencilTooth;
+    float pencilCore = depthEdge * 0.52 * pencilTooth * farHorizonFade;
+    float pencilGhost = geomSketch2.x * 0.22 * smoothstep(0.32, 0.82, paperMed) * farHorizonFade;
+    float pencilCrease = colorEdge * 0.13 * pencilTooth * farHorizonFade;
     float pencilAmt = clamp(pencilCore + pencilGhost + pencilCrease, 0.0, 0.66);
     vec3 graphite2B = vec3(0.28, 0.255, 0.245);
     col = mix(col, graphite2B, pencilAmt);

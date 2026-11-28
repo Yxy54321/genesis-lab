@@ -15,6 +15,22 @@
   </script>
 </head>
 <body>
+  <svg id="ui-art-filters" aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+    <defs>
+      <filter id="wc-paper-edge" x="-6%" y="-18%" width="112%" height="136%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.026 0.044" numOctaves="3" seed="11" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="wc-brush-edge" x="-10%" y="-24%" width="120%" height="148%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.048 0.088" numOctaves="2" seed="23" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.4" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="wc-pencil-edge" x="-6%" y="-16%" width="112%" height="132%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.036" numOctaves="2" seed="5" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <div id="viewport"></div>
   <div id="hud" role="region" aria-label="体验界面">
     <div id="hud-top">

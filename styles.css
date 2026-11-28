@@ -349,16 +349,16 @@ html, body {
 .archive-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  padding: 20px;
+  gap: 12px;
+  padding: 16px 20px;
 }
 .archive-card {
   text-align: left;
   background: #f5edd9;
   color: #211c16;
   border: 2px solid #9d8968;
-  padding: 13px 16px;
-  min-height: 76px;
+  padding: 10px 14px;
+  min-height: 68px;
   cursor: pointer;
   font-family: "Georgia", "Songti SC", serif;
 }
@@ -407,11 +407,24 @@ body.large-captions .status {
   font-size: 14px;
 }
 
-/* === ART STYLE GALLERY & COHESIVE HUD THEME HARMONY === */
+/* === ART STYLE GALLERY & COHESIVE MULTI-STYLE UI SYSTEM === */
+.badge,
+.shell-btn,
+#hud-bottom,
+.wb-btn,
+.hover-tooltip,
+.archival-modal,
+.modal-head,
+.modal-close,
+.archive-card,
+.style-card {
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, border-radius 0.16s ease, transform 0.12s ease;
+}
+
 .style-gallery-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin-top: 8px;
 }
 .style-card {
@@ -422,7 +435,6 @@ body.large-captions .status {
   padding: 12px 14px;
   cursor: pointer;
   font-family: "Georgia", "Songti SC", serif;
-  transition: border-color 0.14s ease, background 0.14s ease;
 }
 .style-card:hover {
   background: #fbf5e6;
@@ -457,32 +469,1124 @@ body.large-captions .status {
   color: #4f4436;
 }
 .style-hint {
-  margin-top: 12px;
+  margin-top: 14px;
   font-size: 12px;
   color: #5b4e3e;
 }
 
-/* Editorial Illustration / Watercolor warm sepia ink frame */
-body.style-illustration .badge,
-body.style-illustration .shell-btn,
+/* Miniature per-card visual identity previews inside the 2x2 Art-Style Gallery */
+.style-card[data-art-style="illustration"] {
+  background: linear-gradient(180deg, #fbf4e3 0%, #f1e4c6 100%);
+  color: #231912;
+  border: 2px solid #261c15;
+  border-radius: 3px;
+  box-shadow: 3px 3px 0 #261c15;
+}
+.style-card[data-art-style="illustration"]:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #261c15;
+  border-color: #261c15;
+}
+.style-card[data-art-style="illustration"].active {
+  border-color: #261c15;
+  box-shadow: inset 5px 0 0 #2d5e43, 3px 3px 0 #261c15;
+}
+
+.style-card[data-art-style="watercolor"] {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: #2f2a25;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.style-card[data-art-style="watercolor"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 14px 9px 13px 10px / 10px 14px 9px 12px;
+  background:
+    radial-gradient(ellipse at 10% 18%, rgba(92, 152, 186, 0.42), transparent 56%),
+    radial-gradient(ellipse at 92% 86%, rgba(226, 166, 98, 0.44), transparent 58%),
+    radial-gradient(ellipse at 54% 50%, rgba(254, 251, 244, 0.94), rgba(246, 238, 222, 0.88));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(96, 124, 140, 0.44),
+    inset 0 0 14px rgba(154, 126, 94, 0.28),
+    0 5px 14px rgba(58, 72, 82, 0.16);
+  filter: url(#wc-brush-edge);
+}
+.style-card[data-art-style="watercolor"]:hover::before {
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(86, 152, 188, 0.52), transparent 58%),
+    radial-gradient(ellipse at 88% 84%, rgba(228, 168, 98, 0.52), transparent 58%),
+    rgba(253, 249, 240, 0.96);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(74, 118, 142, 0.65),
+    inset 0 0 16px rgba(112, 156, 178, 0.30),
+    0 6px 18px rgba(58, 84, 100, 0.22);
+}
+.style-card[data-art-style="watercolor"].active::before {
+  box-shadow:
+    inset 6px 0 0 rgba(62, 124, 100, 0.80),
+    inset 0 0 0 1.5px rgba(62, 124, 100, 0.68),
+    inset 0 0 14px rgba(116, 168, 146, 0.28),
+    0 5px 16px rgba(54, 94, 80, 0.22);
+}
+
+.style-card[data-art-style="risograph"] {
+  background:
+    radial-gradient(rgba(20, 98, 130, 0.10) 1px, transparent 1px) 0 0 / 6px 6px,
+    #f6efde;
+  color: #142238;
+  border: 2px solid #15233a;
+  border-radius: 0;
+  box-shadow: -2px -2px 0 rgba(20, 98, 130, 0.55), 3px 3px 0 rgba(214, 69, 44, 0.85);
+}
+.style-card[data-art-style="risograph"]:hover {
+  background:
+    radial-gradient(rgba(214, 69, 44, 0.12) 1px, transparent 1px) 0 0 / 6px 6px,
+    #f9e8b8;
+  border-color: #15233a;
+}
+.style-card[data-art-style="risograph"].active {
+  border-color: #15233a;
+  box-shadow: inset 5px 0 0 #d6452c, -2px -2px 0 rgba(20, 98, 130, 0.65), 3px 3px 0 rgba(214, 69, 44, 0.90);
+}
+
+.style-card[data-art-style="kodachrome"] {
+  background: linear-gradient(180deg, #27231e 0%, #1d1a16 100%);
+  color: #f4ecdc;
+  border: 1.5px solid #b8985a;
+  border-radius: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+.style-card[data-art-style="kodachrome"] .style-card-desc {
+  color: #d6cab2;
+}
+.style-card[data-art-style="kodachrome"]:hover {
+  background: linear-gradient(180deg, #322c24 0%, #24201b 100%);
+  border-color: #e2be76;
+}
+.style-card[data-art-style="kodachrome"].active {
+  border-color: #e2be76;
+  box-shadow: inset 4px 0 0 #c8d99a, 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+/* ============================================================================
+   STYLE 1 · 水粉插画 (`style-illustration`)
+   1960s New Yorker / Ligne Claire Editorial Gouache & Sepia Brush-Ink UI
+   ============================================================================ */
+body.style-illustration {
+  background: #ede1c6;
+  color: #231912;
+}
+body.style-illustration .badge {
+  background: linear-gradient(180deg, #faf3e1 0%, #f1e4c6 100%);
+  color: #231912;
+  border: 2px solid #241a13;
+  border-left: 6px solid #b8612b;
+  border-radius: 3px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 0 0 1px rgba(196, 146, 74, 0.34), 3px 3px 0 #241a13;
+}
+body.style-illustration .shell-btn {
+  background: linear-gradient(180deg, #f8f0dc 0%, #ede0c0 100%);
+  color: #241a13;
+  border: 1.5px solid #241a13;
+  border-radius: 3px;
+  font-weight: 600;
+  box-shadow: 2px 2px 0 #241a13;
+}
+body.style-illustration .shell-btn:hover {
+  background: linear-gradient(180deg, #f4e2b8 0%, #e7cc90 100%);
+  border-color: #241a13;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #241a13;
+}
+body.style-illustration .shell-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #241a13;
+}
+body.style-illustration .shell-next-ready {
+  background: linear-gradient(180deg, #356c4d 0%, #27533b 100%);
+  color: #fff9ea;
+  border: 1.5px solid #1e150f;
+  box-shadow: inset 0 1px 0 rgba(246, 224, 168, 0.35), 2px 2px 0 #1e150f;
+}
+body.style-illustration .shell-next-ready:hover {
+  background: linear-gradient(180deg, #3e7b59 0%, #2e6045 100%);
+  border-color: #1e150f;
+}
+body.style-illustration #drawer-host:not(:empty),
+body.style-illustration #modal-host:not(:empty) {
+  background: rgba(34, 24, 16, 0.22);
+}
 body.style-illustration #hud-bottom {
-  border-color: rgba(210, 174, 114, 0.68);
-  box-shadow: 0 3px 12px rgba(24, 16, 10, 0.28);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(251, 245, 230, 0.96) 0%, rgba(242, 230, 204, 0.95) 100%);
+  border: 2px solid #241a13;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 3px rgba(248, 240, 220, 0.78),
+    inset 0 0 0 4px rgba(178, 124, 58, 0.44),
+    4px 4px 0 rgba(36, 26, 19, 0.88);
+  padding: 8px 18px 8px;
 }
-body.style-watercolor .badge,
-body.style-watercolor .shell-btn,
+body.style-illustration .subtitle {
+  color: #1e150f;
+  font-weight: 500;
+  text-shadow: 0 1px 0 rgba(255, 251, 240, 0.7);
+}
+body.style-illustration .status {
+  color: #5b4430;
+  font-weight: 600;
+}
+body.style-illustration .wb-btn {
+  background: linear-gradient(180deg, #f6ebd1 0%, #e9d8b3 100%);
+  color: #241a13;
+  border: 1.5px solid #241a13;
+  border-radius: 3px;
+  font-weight: 600;
+  box-shadow: 2px 2px 0 #241a13;
+}
+body.style-illustration .wb-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f2dcab 0%, #e4c380 100%);
+  border-color: #241a13;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #241a13;
+}
+body.style-illustration .wb-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #241a13;
+}
+body.style-illustration .wb-btn:disabled {
+  background: #e9dfc7;
+  color: #6b5a48;
+  opacity: 0.56;
+  box-shadow: 1px 1px 0 rgba(36, 26, 19, 0.45);
+}
+body.style-illustration .wb-primary {
+  background: linear-gradient(180deg, #336a4b 0%, #265239 100%);
+  color: #fff9eb;
+  border-color: #1e150f;
+  box-shadow: inset 0 1px 0 rgba(250, 226, 168, 0.30), 2px 2px 0 #1e150f;
+}
+body.style-illustration .wb-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3c7b57 0%, #2d6043 100%);
+  color: #fffdf5;
+}
+body.style-illustration .wb-accent {
+  background: linear-gradient(180deg, #2d6b66 0%, #225450 100%);
+  color: #f6fcf9;
+  border-color: #1e150f;
+}
+body.style-illustration .wb-warn {
+  background: linear-gradient(180deg, #b8422b 0%, #96321f 100%);
+  color: #fff6f2;
+  border-color: #1e150f;
+}
+body.style-illustration .hover-tooltip {
+  background: #faf3e0;
+  color: #231912;
+  border: 1.5px solid #241a13;
+  border-left: 4px solid #b8612b;
+  border-radius: 3px;
+  font-weight: bold;
+  box-shadow: 3px 3px 0 #241a13;
+}
+body.style-illustration .archival-modal {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+    #f8f0dc;
+  color: #221811;
+  border: 2.5px solid #241a13;
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 rgba(36, 26, 19, 0.84), 0 18px 42px rgba(24, 16, 10, 0.36);
+}
+body.style-illustration .modal-head {
+  background: #2b2017;
+  color: #faf1dc;
+  border-bottom: 3px double #d8a252;
+  font-family: "Georgia", "Songti SC", "STSong", serif;
+  letter-spacing: 0.04em;
+}
+body.style-illustration .modal-close {
+  background: #a93c28;
+  color: #fff6ed;
+  border: 1.5px solid #1b130d;
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 #1b130d;
+}
+body.style-illustration .archive-card {
+  background: linear-gradient(180deg, #faf3e2 0%, #f1e4c6 100%);
+  color: #231912;
+  border: 1.5px solid #241a13;
+  border-radius: 3px;
+  box-shadow: 3px 3px 0 rgba(36, 26, 19, 0.26);
+}
+body.style-illustration .archive-card:hover {
+  background: #f6e7c4;
+  border-color: #241a13;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #241a13;
+}
+body.style-illustration .archive-card.cur {
+  border-color: #241a13;
+  box-shadow: inset 5px 0 0 #2d5e43, 3px 3px 0 rgba(36, 26, 19, 0.35);
+}
+body.style-illustration .archive-card.branch {
+  border-style: dashed;
+  background: #efe2c4;
+}
+body.style-illustration .book-page {
+  background: #fbf5e6;
+  border: 1.5px solid #241a13;
+  box-shadow: 2px 2px 0 rgba(36, 26, 19, 0.16);
+}
+body.style-illustration .verbatim-quote {
+  border-left: 4px solid #b5532a;
+  background: #efe1c1;
+}
+body.style-illustration .cwm-row {
+  background: #efe3c6;
+  border-left: 4px solid #2d5e43;
+  border-top: 1px solid rgba(36, 26, 19, 0.18);
+  border-right: 1px solid rgba(36, 26, 19, 0.18);
+  border-bottom: 1px solid rgba(36, 26, 19, 0.18);
+}
+body.style-illustration .cwm-kv {
+  background: rgba(184, 97, 43, 0.11);
+  border: 1px solid rgba(36, 26, 19, 0.34);
+  border-radius: 2px;
+  color: #261b13;
+}
+body.style-illustration .retina-grid {
+  background: #261e18;
+  border: 2px solid #241a13;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(216, 162, 82, 0.28), 4px 4px 0 rgba(36, 26, 19, 0.42);
+}
+body.style-illustration .ret-cell {
+  background: #3d332a;
+}
+body.style-illustration .ret-cell.on {
+  background: #f2b441;
+  box-shadow: 0 0 5px rgba(242, 180, 65, 0.72);
+}
+body.style-illustration .complete-banner {
+  background: #2d5e43;
+  border: 1.5px solid #241a13;
+  box-shadow: 2px 2px 0 #241a13;
+}
+body.style-illustration button:focus-visible {
+  outline: 2px solid #b8612b;
+  outline-offset: 2px;
+}
+body.style-illustration .cwm-list,
+body.style-illustration .archival-modal {
+  scrollbar-width: thin;
+  scrollbar-color: #7c5c3e #efe3c6;
+}
+body.style-illustration .cwm-list::-webkit-scrollbar,
+body.style-illustration .archival-modal::-webkit-scrollbar {
+  width: 7px;
+}
+body.style-illustration .cwm-list::-webkit-scrollbar-track,
+body.style-illustration .archival-modal::-webkit-scrollbar-track {
+  background: #efe3c6;
+}
+body.style-illustration .cwm-list::-webkit-scrollbar-thumb,
+body.style-illustration .archival-modal::-webkit-scrollbar-thumb {
+  background: #7c5c3e;
+  border-radius: 2px;
+}
+
+/* ============================================================================
+   STYLE 2 · 水彩绘本 (`style-watercolor`)
+   300gsm Hand-Torn Deckle Paper, Wet-on-Wet Pigment Blooms, Brush Dabs & 2B Pencil
+   ============================================================================ */
+body.style-watercolor {
+  background: #f5efe0;
+  color: #2b2723;
+}
+body.style-watercolor .badge {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  color: #27231f;
+  padding: 6px 16px 6px 20px;
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Georgia", serif;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 0 rgba(255, 252, 245, 0.85);
+}
+body.style-watercolor .badge::before {
+  content: "";
+  position: absolute;
+  inset: -1px -2px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 14px 8px 13px 10px / 9px 13px 8px 12px;
+  background:
+    radial-gradient(ellipse at 6% 45%, rgba(78, 138, 174, 0.48), transparent 46%),
+    radial-gradient(ellipse at 94% 62%, rgba(226, 164, 94, 0.44), transparent 48%),
+    linear-gradient(175deg, rgba(253, 249, 240, 0.94), rgba(246, 239, 224, 0.91));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(84, 124, 148, 0.42),
+    inset 0 0 14px rgba(154, 126, 92, 0.28),
+    0 5px 16px rgba(52, 68, 78, 0.18);
+  filter: url(#wc-brush-edge);
+}
+body.style-watercolor .badge::after {
+  content: "";
+  position: absolute;
+  inset: 2px 1px -2px 3px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid rgba(76, 68, 60, 0.36);
+  border-radius: 11px 7px 12px 8px;
+  filter: url(#wc-pencil-edge);
+}
+
+body.style-watercolor .shell-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  color: #2b2722;
+  padding: 6px 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgba(255, 252, 246, 0.72);
+}
+body.style-watercolor .shell-btn::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 11px 7px 12px 8px / 8px 12px 7px 11px;
+  background:
+    radial-gradient(ellipse at 16% 24%, rgba(126, 172, 198, 0.28), transparent 62%),
+    radial-gradient(ellipse at 86% 80%, rgba(224, 176, 118, 0.28), transparent 62%),
+    rgba(253, 249, 240, 0.90);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(98, 112, 120, 0.38),
+    inset 0 0 9px rgba(168, 142, 108, 0.24),
+    0 3px 10px rgba(58, 70, 78, 0.14);
+  filter: url(#wc-brush-edge);
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+body.style-watercolor .shell-btn:hover {
+  background: transparent;
+  border-color: transparent;
+  color: #1e3542;
+}
+body.style-watercolor .shell-btn:hover::before {
+  background:
+    radial-gradient(ellipse at 18% 25%, rgba(86, 152, 188, 0.44), transparent 62%),
+    radial-gradient(ellipse at 84% 78%, rgba(232, 172, 102, 0.42), transparent 62%),
+    rgba(252, 248, 238, 0.96);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(68, 118, 144, 0.68),
+    inset 0 0 12px rgba(96, 150, 178, 0.30),
+    0 5px 14px rgba(56, 86, 104, 0.22);
+  transform: scale(1.02);
+}
+body.style-watercolor .shell-next-ready {
+  color: #fffdf6;
+  text-shadow: 0 1px 2px rgba(26, 56, 44, 0.45);
+}
+body.style-watercolor .shell-next-ready::before {
+  background:
+    radial-gradient(ellipse at 44% 38%, rgba(108, 172, 138, 0.92), rgba(62, 118, 96, 0.94) 68%, rgba(44, 92, 76, 0.96));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(36, 78, 64, 0.72),
+    inset 0 0 10px rgba(34, 72, 58, 0.42),
+    0 4px 14px rgba(48, 92, 76, 0.30);
+}
+body.style-watercolor .shell-next-ready:hover {
+  color: #ffffff;
+}
+body.style-watercolor .shell-next-ready:hover::before {
+  background:
+    radial-gradient(ellipse at 46% 40%, rgba(118, 184, 148, 0.96), rgba(68, 128, 104, 0.96) 68%, rgba(46, 98, 80, 0.98));
+}
+
 body.style-watercolor #hud-bottom {
-  background: rgba(34, 31, 28, 0.84);
-  border-color: rgba(212, 198, 172, 0.56);
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  padding: 10px 22px 10px;
+  gap: 4px;
 }
-/* Risograph Prussian Navy + Vermilion print border */
-body.style-risograph .badge,
-body.style-risograph .shell-btn,
+body.style-watercolor #hud-bottom::before {
+  content: "";
+  position: absolute;
+  inset: -2px -4px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 18px 12px 16px 14px / 13px 17px 12px 15px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.58' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)' opacity='0.075'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 880 120' preserveAspectRatio='none'%3E%3Cg opacity='0.34'%3E%3Ccircle cx='14' cy='16' r='4.2' fill='%235993b3'/%3E%3Ccircle cx='25' cy='10' r='1.9' fill='%235993b3'/%3E%3Ccircle cx='16' cy='98' r='3.0' fill='%237aa88f'/%3E%3Ccircle cx='862' cy='96' r='4.4' fill='%23d69652'/%3E%3Ccircle cx='848' cy='106' r='2.1' fill='%23c46b56'/%3E%3Ccircle cx='866' cy='18' r='2.4' fill='%23d69652'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 7% 20%, rgba(92, 152, 186, 0.36), transparent 44%),
+    radial-gradient(ellipse at 93% 82%, rgba(226, 162, 92, 0.38), transparent 46%),
+    radial-gradient(ellipse at 48% 105%, rgba(116, 168, 144, 0.22), transparent 45%),
+    rgba(253, 249, 240, 0.93);
+  box-shadow:
+    0 10px 28px rgba(48, 62, 72, 0.20),
+    inset 0 0 0 1.5px rgba(102, 96, 86, 0.36),
+    inset 0 0 22px rgba(162, 128, 92, 0.32),
+    inset 0 2px 0 rgba(255, 255, 255, 0.80);
+  filter: url(#wc-paper-edge);
+}
+body.style-watercolor #hud-bottom::after {
+  content: "";
+  position: absolute;
+  inset: 3px 4px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid rgba(82, 74, 64, 0.28);
+  border-radius: 13px 9px 12px 10px;
+  filter: url(#wc-pencil-edge);
+}
+body.style-watercolor #drawer-host:not(:empty),
+body.style-watercolor #modal-host:not(:empty) {
+  background: radial-gradient(circle at center, rgba(248, 243, 232, 0.36), rgba(188, 198, 204, 0.30));
+}
+body.style-watercolor .subtitle {
+  color: #26221e;
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Georgia", serif;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: 0.03em;
+  padding: 0 10px 4px;
+  background: linear-gradient(90deg, transparent 2%, rgba(84, 140, 170, 0.48) 24%, rgba(124, 166, 140, 0.42) 52%, rgba(212, 148, 86, 0.48) 78%, transparent 98%) bottom center / 88% 2px no-repeat;
+}
+body.style-watercolor .status {
+  color: #4f4b44;
+  font-weight: 500;
+}
+
+/* Hand-painted watercolor brush-dab action buttons */
+body.style-watercolor .wb-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: none;
+  color: #2f2a24;
+  padding: 5px 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgba(255, 252, 246, 0.72);
+}
+body.style-watercolor .wb-btn::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 12px 7px 11px 8px / 8px 11px 7px 12px;
+  background:
+    radial-gradient(ellipse at 48% 45%, rgba(254, 251, 244, 0.94) 36%, rgba(238, 226, 202, 0.90) 84%, rgba(212, 194, 164, 0.88));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(112, 98, 82, 0.44),
+    inset 0 0 9px rgba(172, 142, 106, 0.28),
+    0 3px 8px rgba(58, 68, 76, 0.14);
+  filter: url(#wc-brush-edge);
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+body.style-watercolor .wb-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: #1f3340;
+}
+body.style-watercolor .wb-btn:hover:not(:disabled)::before {
+  background:
+    radial-gradient(ellipse at 20% 25%, rgba(108, 166, 198, 0.36), transparent 64%),
+    radial-gradient(ellipse at 82% 80%, rgba(232, 174, 108, 0.42), transparent 64%),
+    rgba(253, 248, 236, 0.96);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(72, 120, 146, 0.68),
+    inset 0 0 12px rgba(108, 158, 184, 0.30),
+    0 4px 12px rgba(58, 84, 98, 0.22);
+  transform: scale(1.03);
+}
+body.style-watercolor .wb-btn:disabled {
+  background: transparent;
+  color: #7c7368;
+  opacity: 0.56;
+}
+body.style-watercolor .wb-btn:disabled::before {
+  background: rgba(244, 238, 226, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(124, 114, 102, 0.32);
+}
+
+/* Saturated wet watercolor pigment buttons: luminous center + capillary dark rim */
+body.style-watercolor .wb-primary {
+  color: #fffdf7;
+  text-shadow: 0 1px 2px rgba(24, 56, 44, 0.45);
+}
+body.style-watercolor .wb-primary::before {
+  background:
+    radial-gradient(ellipse at 44% 38%, rgba(104, 168, 136, 0.92), rgba(58, 114, 94, 0.94) 68%, rgba(42, 88, 72, 0.96));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(34, 76, 62, 0.72),
+    inset 0 0 10px rgba(30, 68, 54, 0.42),
+    0 4px 12px rgba(46, 88, 74, 0.28);
+}
+body.style-watercolor .wb-primary:hover:not(:disabled) {
+  color: #ffffff;
+}
+body.style-watercolor .wb-primary:hover:not(:disabled)::before {
+  background:
+    radial-gradient(ellipse at 46% 40%, rgba(114, 180, 146, 0.96), rgba(66, 126, 104, 0.96) 68%, rgba(44, 94, 78, 0.98));
+}
+body.style-watercolor .wb-accent {
+  color: #f8fdfd;
+  text-shadow: 0 1px 2px rgba(22, 54, 62, 0.45);
+}
+body.style-watercolor .wb-accent::before {
+  background:
+    radial-gradient(ellipse at 44% 38%, rgba(92, 162, 174, 0.92), rgba(52, 110, 124, 0.94) 68%, rgba(36, 84, 98, 0.96));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(30, 74, 88, 0.72),
+    inset 0 0 10px rgba(28, 68, 80, 0.40),
+    0 4px 12px rgba(44, 88, 102, 0.28);
+}
+body.style-watercolor .wb-warn {
+  color: #fff9f6;
+  text-shadow: 0 1px 2px rgba(78, 28, 22, 0.45);
+}
+body.style-watercolor .wb-warn::before {
+  background:
+    radial-gradient(ellipse at 44% 38%, rgba(212, 114, 94, 0.92), rgba(168, 74, 58, 0.94) 68%, rgba(132, 48, 38, 0.96));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(112, 38, 30, 0.72),
+    inset 0 0 10px rgba(96, 32, 24, 0.42),
+    0 4px 12px rgba(136, 56, 44, 0.28);
+}
+
+body.style-watercolor .hover-tooltip {
+  background: transparent;
+  border: none;
+  color: #2b2622;
+  padding: 6px 12px;
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Georgia", serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+body.style-watercolor .hover-tooltip::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 11px 7px 10px 8px;
+  background:
+    radial-gradient(ellipse at 14% 24%, rgba(102, 160, 192, 0.36), transparent 58%),
+    radial-gradient(ellipse at 86% 80%, rgba(226, 170, 102, 0.38), transparent 58%),
+    rgba(253, 249, 240, 0.97);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(90, 112, 124, 0.48),
+    inset 0 0 10px rgba(164, 134, 98, 0.24),
+    0 6px 18px rgba(52, 64, 72, 0.22);
+  filter: url(#wc-brush-edge);
+}
+body.style-watercolor .hover-tooltip::after {
+  content: "";
+  position: absolute;
+  inset: 2px 1px -1px 2px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid rgba(78, 72, 64, 0.32);
+  border-radius: 9px 6px 8px 7px;
+  filter: url(#wc-pencil-edge);
+}
+
+/* Hand-bound 300gsm Watercolor Sketchbook Modals & Drawers */
+body.style-watercolor .archival-modal {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.58' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)' opacity='0.075'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 860 540' preserveAspectRatio='none'%3E%3Cg opacity='0.26'%3E%3Ccircle cx='34' cy='96' r='6' fill='%235a92b2'/%3E%3Ccircle cx='50' cy='82' r='2.5' fill='%235a92b2'/%3E%3Ccircle cx='22' cy='116' r='2.2' fill='%236fa48c'/%3E%3Ccircle cx='824' cy='506' r='6.5' fill='%23d69650'/%3E%3Ccircle cx='804' cy='518' r='2.8' fill='%23c46b56'/%3E%3Ccircle cx='838' cy='488' r='2.1' fill='%23d69650'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 5% 14%, rgba(92, 152, 186, 0.32), transparent 44%),
+    radial-gradient(ellipse at 95% 92%, rgba(226, 164, 94, 0.34), transparent 46%),
+    radial-gradient(ellipse at 88% 12%, rgba(124, 174, 150, 0.18), transparent 36%),
+    #fbf6ea;
+  color: #2c2723;
+  border: 1.5px solid rgba(98, 90, 80, 0.44);
+  border-radius: 18px 12px 16px 14px / 13px 17px 12px 15px;
+  box-shadow:
+    0 20px 50px rgba(46, 60, 72, 0.28),
+    inset 0 0 32px rgba(164, 130, 92, 0.28),
+    inset 0 0 0 4px rgba(252, 248, 238, 0.62);
+  overflow-y: auto;
+}
+body.style-watercolor .modal-head {
+  position: relative;
+  z-index: 1;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.68' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)' opacity='0.09'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 14% 40%, rgba(72, 128, 160, 0.94), transparent 56%),
+    radial-gradient(ellipse at 86% 65%, rgba(84, 134, 122, 0.72), transparent 54%),
+    linear-gradient(96deg, #3e647a 0%, #52788c 54%, #64828b 100%);
+  color: #fcf9f0;
+  border-bottom: none;
+  border-radius: 16px 10px 0 0;
+  padding: 11px 18px 14px;
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Georgia", serif;
+  font-size: 15.5px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(24, 42, 54, 0.38);
+}
+body.style-watercolor .modal-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 7px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 14' preserveAspectRatio='none'%3E%3Cpath d='M0,14 L0,6 Q45,1 92,7 T190,5 T295,8 T405,4 T510,7 T600,5 L600,14 Z' fill='%23fbf6ea'/%3E%3C/svg%3E") bottom center / 100% 7px no-repeat;
+}
+body.style-watercolor .modal-close {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: #fffdf6;
+  border: none;
+  padding: 5px 12px;
+  font-family: "Songti SC", "Georgia", serif;
+}
+body.style-watercolor .modal-close::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(253, 249, 240, 0.22);
+  border: 1px solid rgba(253, 249, 240, 0.64);
+  border-radius: 10px 6px 11px 7px;
+  filter: url(#wc-brush-edge);
+  transition: background 0.14s ease;
+}
+body.style-watercolor .modal-close:hover {
+  background: transparent;
+}
+body.style-watercolor .modal-close:hover::before {
+  background: rgba(253, 249, 240, 0.36);
+}
+
+/* Hand-painted deckle archive index cards */
+body.style-watercolor .archive-card {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: #2c2723;
+  border: none;
+  box-shadow: none;
+}
+body.style-watercolor .archive-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 13px 8px 12px 9px / 9px 13px 8px 11px;
+  background:
+    radial-gradient(ellipse at 8% 18%, rgba(108, 162, 192, 0.28), transparent 56%),
+    radial-gradient(ellipse at 92% 84%, rgba(226, 174, 112, 0.26), transparent 58%),
+    rgba(253, 250, 242, 0.92);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(108, 102, 92, 0.36),
+    inset 0 0 12px rgba(174, 144, 108, 0.20),
+    0 3px 10px rgba(58, 70, 78, 0.12);
+  filter: url(#wc-brush-edge);
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+body.style-watercolor .archive-card:nth-child(even)::before {
+  background:
+    radial-gradient(ellipse at 10% 82%, rgba(226, 170, 106, 0.30), transparent 56%),
+    radial-gradient(ellipse at 90% 18%, rgba(114, 166, 152, 0.24), transparent 56%),
+    rgba(253, 250, 242, 0.92);
+}
+body.style-watercolor .archive-card:hover {
+  background: transparent;
+  border-color: transparent;
+}
+body.style-watercolor .archive-card:hover::before {
+  background:
+    radial-gradient(ellipse at 12% 20%, rgba(88, 150, 186, 0.42), transparent 58%),
+    radial-gradient(ellipse at 88% 82%, rgba(230, 170, 102, 0.38), transparent 58%),
+    rgba(254, 251, 244, 0.96);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(74, 120, 146, 0.65),
+    inset 0 0 14px rgba(116, 162, 186, 0.26),
+    0 5px 14px rgba(56, 84, 100, 0.20);
+}
+body.style-watercolor .archive-card.cur::before {
+  background:
+    radial-gradient(ellipse at 8% 50%, rgba(82, 146, 118, 0.40), transparent 54%),
+    radial-gradient(ellipse at 92% 80%, rgba(224, 174, 112, 0.28), transparent 56%),
+    rgba(252, 250, 242, 0.96);
+  box-shadow:
+    inset 6px 0 0 rgba(62, 124, 98, 0.82),
+    inset 0 0 0 1.5px rgba(62, 124, 98, 0.62),
+    0 4px 14px rgba(54, 96, 80, 0.20);
+}
+body.style-watercolor .archive-card.branch::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px dashed rgba(132, 92, 74, 0.48);
+  border-radius: 10px 7px 9px 8px;
+  filter: url(#wc-pencil-edge);
+}
+body.style-watercolor .ac-top {
+  color: #466f86;
+}
+body.style-watercolor .ac-title {
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Georgia", serif;
+  font-size: 15px;
+  color: #26221e;
+}
+body.style-watercolor .book-page {
+  background:
+    radial-gradient(ellipse at 8% 12%, rgba(116, 166, 194, 0.16), transparent 48%),
+    rgba(253, 250, 242, 0.92);
+  border: 1px solid rgba(114, 102, 88, 0.38);
+  border-radius: 12px 8px 11px 9px;
+  box-shadow: inset 0 0 14px rgba(176, 146, 108, 0.18);
+}
+body.style-watercolor .verbatim-quote {
+  border-left: 4px solid #598ca8;
+  background: linear-gradient(90deg, rgba(162, 198, 218, 0.34), rgba(232, 224, 206, 0.24));
+  border-radius: 0 10px 10px 0;
+}
+body.style-watercolor .cwm-row {
+  background: linear-gradient(90deg, rgba(242, 236, 224, 0.90), rgba(236, 242, 245, 0.84));
+  border-left: 4px solid #5687a2;
+  border-radius: 8px;
+}
+body.style-watercolor .cwm-kv {
+  background: rgba(84, 140, 170, 0.13);
+  border: 1px solid rgba(84, 140, 170, 0.36);
+  border-radius: 6px;
+  color: #243946;
+}
+body.style-watercolor .retina-grid {
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(74, 112, 134, 0.42), transparent 62%),
+    radial-gradient(ellipse at 84% 82%, rgba(44, 68, 86, 0.56), transparent 64%),
+    #253746;
+  border: 1.5px solid rgba(108, 152, 176, 0.62);
+  border-radius: 14px 10px 13px 11px;
+  box-shadow:
+    inset 0 0 18px rgba(18, 32, 44, 0.48),
+    0 6px 18px rgba(42, 58, 70, 0.24);
+}
+body.style-watercolor .ret-cell {
+  background: rgba(154, 184, 200, 0.20);
+}
+body.style-watercolor .ret-cell.on {
+  background: #f5c358;
+  box-shadow: 0 0 6px rgba(245, 195, 88, 0.82);
+}
+body.style-watercolor .complete-banner {
+  background: radial-gradient(ellipse at 40% 40%, #5a987c, #3b725e);
+  border-radius: 11px 8px 10px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+}
+body.style-watercolor button:focus-visible {
+  outline: 2px solid rgba(78, 138, 168, 0.80);
+  outline-offset: 2px;
+}
+body.style-watercolor .cwm-list,
+body.style-watercolor .archival-modal {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 134, 156, 0.62) rgba(246, 240, 228, 0.72);
+}
+body.style-watercolor .cwm-list::-webkit-scrollbar,
+body.style-watercolor .archival-modal::-webkit-scrollbar {
+  width: 7px;
+}
+body.style-watercolor .cwm-list::-webkit-scrollbar-track,
+body.style-watercolor .archival-modal::-webkit-scrollbar-track {
+  background: rgba(244, 238, 224, 0.72);
+  border-radius: 6px;
+}
+body.style-watercolor .cwm-list::-webkit-scrollbar-thumb,
+body.style-watercolor .archival-modal::-webkit-scrollbar-thumb {
+  background: rgba(94, 134, 156, 0.56);
+  border-radius: 6px;
+}
+
+/* ============================================================================
+   STYLE 3 · 复古孔版画 (`style-risograph`)
+   1960s University-Press 3-Plate Soy-Ink Printshop Zine (Indigo / Vermilion / Teal / Ochre)
+   ============================================================================ */
+body.style-risograph {
+  background: #f2ead6;
+  color: #142238;
+}
+body.style-risograph .badge {
+  background:
+    radial-gradient(rgba(20, 98, 130, 0.09) 1px, transparent 1px) 0 0 / 5px 5px,
+    #f6efde;
+  color: #142238;
+  border: 2px solid #15233a;
+  border-left: 6px solid #d6452c;
+  border-radius: 0;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  box-shadow: -2px -1.5px 0 rgba(20, 98, 130, 0.62), 3px 3px 0 rgba(214, 69, 44, 0.88);
+}
+body.style-risograph .shell-btn {
+  background: #f6efde;
+  color: #142238;
+  border: 2px solid #15233a;
+  border-radius: 0;
+  font-weight: bold;
+  letter-spacing: 0.03em;
+  box-shadow: 2px 2px 0 #146282;
+}
+body.style-risograph .shell-btn:hover {
+  background: #f3c84e;
+  color: #132036;
+  border-color: #15233a;
+  transform: translate(-1px, -1px);
+  box-shadow: -1.5px -1.5px 0 rgba(20, 98, 130, 0.65), 3px 3px 0 #d6452c;
+}
+body.style-risograph .shell-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #146282;
+}
+body.style-risograph .shell-next-ready {
+  background: #d6452c;
+  color: #fdf8eb;
+  border: 2px solid #15233a;
+  box-shadow: -1.5px -1.5px 0 rgba(232, 168, 37, 0.85), 3px 3px 0 #15233a;
+}
+body.style-risograph .shell-next-ready:hover {
+  background: #c13720;
+  color: #ffffff;
+  box-shadow: -2px -2px 0 #f2c444, 3px 3px 0 #15233a;
+}
+body.style-risograph #drawer-host:not(:empty),
+body.style-risograph #modal-host:not(:empty) {
+  background: rgba(20, 34, 56, 0.22);
+}
 body.style-risograph #hud-bottom {
-  background: rgba(22, 36, 52, 0.90);
-  border-color: rgba(216, 98, 72, 0.72);
+  background:
+    linear-gradient(90deg, #d6452c 0%, #d6452c 34%, #e8a825 34%, #e8a825 66%, #146282 66%, #146282 100%) top left / 100% 3px no-repeat,
+    radial-gradient(rgba(20, 98, 130, 0.08) 1px, transparent 1px) 0 0 / 6px 6px,
+    rgba(246, 239, 222, 0.96);
+  border: 2px solid #15233a;
+  border-radius: 0;
+  padding: 9px 16px 7px;
+  box-shadow: -2.5px -2px 0 rgba(20, 98, 130, 0.64), 4px 4px 0 rgba(214, 69, 44, 0.88);
+}
+body.style-risograph .subtitle {
+  color: #132036;
+  font-weight: 600;
+}
+body.style-risograph .status {
+  color: #145a78;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+}
+body.style-risograph .wb-btn {
+  background: #f7f0df;
+  color: #142238;
+  border: 1.5px solid #15233a;
+  border-radius: 0;
+  font-weight: bold;
+  box-shadow: 2px 2px 0 #146282;
+}
+body.style-risograph .wb-btn:hover:not(:disabled) {
+  background: #f4c94e;
+  color: #132036;
+  border-color: #15233a;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #d6452c;
+}
+body.style-risograph .wb-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #146282;
+}
+body.style-risograph .wb-btn:disabled {
+  background: #eae2cf;
+  color: #627182;
+  opacity: 0.54;
+  box-shadow: 1px 1px 0 rgba(20, 98, 130, 0.45);
 }
 body.style-risograph .wb-primary {
-  background: #a83926;
-  border-color: #f0b25c;
+  background: #d6452c;
+  color: #fdf8eb;
+  border: 1.5px solid #15233a;
+  box-shadow: 2px 2px 0 #15233a;
+}
+body.style-risograph .wb-primary:hover:not(:disabled) {
+  background: #bf361f;
+  color: #ffffff;
+  box-shadow: -1.5px -1.5px 0 #f2c444, 3px 3px 0 #15233a;
+}
+body.style-risograph .wb-accent {
+  background: #1d6f59;
+  color: #f8fbf6;
+  border: 1.5px solid #15233a;
+  box-shadow: 2px 2px 0 #e6a628;
+}
+body.style-risograph .wb-accent:hover:not(:disabled) {
+  background: #165c49;
+  color: #ffffff;
+  box-shadow: 3px 3px 0 #e6a628;
+}
+body.style-risograph .wb-warn {
+  background: #b92b1e;
+  color: #fff6ec;
+  border: 1.5px solid #15233a;
+  box-shadow: 2px 2px 0 #f0b62b;
+}
+body.style-risograph .hover-tooltip {
+  background: #f4ca54;
+  color: #132036;
+  border: 2px solid #15233a;
+  border-radius: 0;
+  font-weight: bold;
+  box-shadow: -1.5px -1.5px 0 rgba(20, 98, 130, 0.65), 3px 3px 0 #d6452c;
+}
+body.style-risograph .archival-modal {
+  background:
+    radial-gradient(rgba(20, 98, 130, 0.06) 1px, transparent 1px) 0 0 / 6px 6px,
+    #f6efde;
+  color: #142238;
+  border: 2.5px solid #15233a;
+  border-radius: 0;
+  box-shadow: -3px -3px 0 rgba(20, 98, 130, 0.72), 6px 6px 0 rgba(214, 69, 44, 0.90), 0 18px 40px rgba(18, 28, 44, 0.34);
+}
+body.style-risograph .modal-head {
+  background:
+    radial-gradient(rgba(255, 250, 236, 0.14) 1px, transparent 1px) 0 0 / 5px 5px,
+    #145b78;
+  color: #fbf6e8;
+  border-bottom: 3px solid #d6452c;
+  letter-spacing: 0.04em;
+}
+body.style-risograph .modal-close {
+  background: #d6452c;
+  color: #fdf8eb;
+  border: 1.5px solid #15233a;
+  box-shadow: 2px 2px 0 #15233a;
+  font-weight: bold;
+}
+body.style-risograph .modal-close:hover {
+  background: #f3c84e;
+  color: #132036;
+}
+body.style-risograph .archive-card {
+  background: #f8f2e2;
+  color: #142238;
+  border: 2px solid #15233a;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #146282;
+}
+body.style-risograph .archive-card:hover {
+  background: #f7e1a0;
+  border-color: #15233a;
+  transform: translate(-1px, -1px);
+  box-shadow: -2px -2px 0 rgba(20, 98, 130, 0.65), 3px 3px 0 #d6452c;
+}
+body.style-risograph .archive-card.cur {
+  border-color: #15233a;
+  box-shadow: inset 5px 0 0 #d6452c, 3px 3px 0 #146282;
+}
+body.style-risograph .archive-card.branch {
+  border-style: dashed;
+  background: #efe7d3;
+}
+body.style-risograph .ac-top {
+  color: #d6452c;
+}
+body.style-risograph .ac-place {
+  color: #145a78;
+}
+body.style-risograph .ac-title {
+  color: #142238;
+}
+body.style-risograph .book-page {
+  background: #faf4e6;
+  border: 2px solid #15233a;
+  box-shadow: 2px 2px 0 rgba(20, 98, 130, 0.35);
+}
+body.style-risograph .book-page h4 {
+  color: #145b78;
+  border-bottom: 2px solid #d6452c;
+}
+body.style-risograph .verbatim-quote {
+  border-left: 4px solid #d6452c;
+  background: #f6e7bd;
+  color: #132036;
+}
+body.style-risograph .cwm-row {
+  background: #efe7d4;
+  border-left: 4px solid #146282;
+  border-top: 1px solid rgba(21, 35, 58, 0.25);
+  border-right: 1px solid rgba(21, 35, 58, 0.25);
+  border-bottom: 1px solid rgba(21, 35, 58, 0.25);
+}
+body.style-risograph .cwm-kv {
+  background: rgba(20, 98, 130, 0.12);
+  border-color: rgba(21, 35, 58, 0.32);
+  color: #142238;
+}
+body.style-risograph .complete-banner {
+  background: #1d6f59;
+  color: #faf6e8;
+  border: 2px solid #15233a;
+  box-shadow: 3px 3px 0 #e6a628;
+}
+body.style-risograph .retina-grid {
+  background: #15233a;
+  border: 2px solid #146282;
+  box-shadow: 3px 3px 0 #d6452c;
+}
+body.style-risograph .ret-cell.on {
+  background: #f2b629;
+  box-shadow: 0 0 4px rgba(214, 69, 44, 0.75);
+}
+body.style-risograph button:focus-visible {
+  outline: 2px solid #d6452c;
+  outline-offset: 2px;
+}
+body.style-risograph .cwm-list,
+body.style-risograph .archival-modal {
+  scrollbar-width: thin;
+  scrollbar-color: #146282 #efe7d4;
+}
+body.style-risograph .cwm-list::-webkit-scrollbar,
+body.style-risograph .archival-modal::-webkit-scrollbar {
+  width: 7px;
+}
+body.style-risograph .cwm-list::-webkit-scrollbar-track,
+body.style-risograph .archival-modal::-webkit-scrollbar-track {
+  background: #efe7d4;
+}
+body.style-risograph .cwm-list::-webkit-scrollbar-thumb,
+body.style-risograph .archival-modal::-webkit-scrollbar-thumb {
+  background: #146282;
+}
+body.style-kodachrome button:focus-visible {
+  outline: 2px solid #e2be76;
+  outline-offset: 2px;
 }
