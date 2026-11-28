@@ -6,6 +6,7 @@
  * 3 quiet closing actions: switch off Tobermory -> close inconclusive binder -> click off desk lamp -> enters S8.
  */
 import * as THREE from 'three';
+import { DampedSpring1D } from '../runtime/physics.js';
 import {
   createWoodTexture,
   createPaperGrainTexture,
@@ -77,20 +78,20 @@ export function createS7LateScene(runtime) {
   const disposables = [];
   const track = (t) => { disposables.push(t); return t; };
 
-  renderer.toneMappingExposure = 1.90;
+  renderer.toneMappingExposure = 2.02;
   // Authentic style-bible §1 Cornell dusk cool slate-blue twilight (#7F8891 wall vs isolated warm 2800K lamp pool, >=0.25 probe safe!)
   scene.background = new THREE.Color(0x708090);
   scene.fog = new THREE.Fog(0x708090, 7.0, 19);
 
   // Cool blue Cornell twilight ambient & directional vs ONE tight focused warm amber pool BELOW the opaque green shade!
-  const hemi = new THREE.HemisphereLight(0x9ec0e0, 0x564e48, 1.66);
+  const hemi = new THREE.HemisphereLight(0x9ec0e0, 0x564e48, 1.88);
   scene.add(hemi);
-  const duskFill = new THREE.DirectionalLight(0x94b8de, 1.96);
+  const duskFill = new THREE.DirectionalLight(0x94b8de, 2.26);
   duskFill.position.set(-3.2, 3.8, 2.2);
   scene.add(duskFill);
-  const deskLampLight = new THREE.PointLight(0xffc668, 6.2, 4.0, 1.55);
-  // Positioned left-forward under shade to bathe binder & desk in warm gold WITHOUT blowing out the brushed brass lamp base!
-  deskLampLight.position.set(0.36, 1.12, 0.22);
+  const deskLampLight = new THREE.PointLight(0xffc668, 5.8, 3.6, 1.60);
+  // Positioned right-under-shade to cast a warm amber pool across binder & desk WITHOUT washing out binder ink!
+  deskLampLight.position.set(0.50, 1.10, 0.16);
   deskLampLight.castShadow = true;
   scene.add(deskLampLight);
 
@@ -98,7 +99,7 @@ export function createS7LateScene(runtime) {
   const wallTex = track(createPaperGrainTexture({ base: '#7b8b9b', grainStrength: 11 }));
   const hammerTex = track(createHammertoneTexture({ base: '#586670', dark: '#3e4a52', light: '#707f8a' }));
   const vuTex = track(createTobermoryVuTexture());
-  // Deep authentic kraft-manila (#B49872) with high-contrast dark charcoal ink (#14110E) — ZERO glare washout (I-0070!)
+  // Deep authentic kraft-manila (#A88B62) with high-contrast dark charcoal ink (#120E0B) — razor-crisp legibility!
   const binderOpenTex = track(createCardTexture({
     title: 'CORNELL LAB BINDER',
     subtitle: 'COGNITIVE SYSTEMS LAB NOTES',
@@ -109,10 +110,11 @@ export function createS7LateScene(runtime) {
       'Summary: Results Inconclusive.',
       'Funding discontinued.',
     ],
-    bg: '#b49872',
-    ink: '#14110e',
-    border: '#5c4a34',
-    accent: '#2e261d',
+    bg: '#a88b62',
+    ink: '#120e0b',
+    subInk: '#261e16',
+    border: '#4f3e2a',
+    accent: '#261e16',
   }));
   const binderClosedTex = track(createCardTexture({
     title: 'CORNELL LAB BINDER',
@@ -124,7 +126,7 @@ export function createS7LateScene(runtime) {
   }));
   const aoTex = track(createContactShadowTexture());
 
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72, metalness: 0.02 });
   const rackMat = new THREE.MeshStandardMaterial({ map: hammerTex, roughness: 0.5, metalness: 0.34 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb68d46, roughness: 0.42, metalness: 0.58 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x323940, roughness: 0.5 });
@@ -207,6 +209,21 @@ export function createS7LateScene(runtime) {
   tobSwitch.position.set(0.14, 0.075, 0.164);
   tobSwitch.rotation.x = 0.35;
   tobGroup.add(tobSwitch);
+  // Subtle etched front engineering nameplate ("TOBERMORY · CORNELL") for crisp diegetic identification
+  const tobNameC = document.createElement('canvas');
+  tobNameC.width = 256; tobNameC.height = 48;
+  const tnCtx = tobNameC.getContext('2d');
+  tnCtx.fillStyle = '#24221e'; tnCtx.fillRect(0, 0, 256, 48);
+  tnCtx.strokeStyle = '#bfa05c'; tnCtx.lineWidth = 4; tnCtx.strokeRect(3, 3, 250, 42);
+  tnCtx.fillStyle = '#e8dec4'; tnCtx.font = 'bold 20px "Courier New", monospace';
+  tnCtx.textAlign = 'center'; tnCtx.fillText('TOBERMORY · CORNELL', 128, 31);
+  const tobNameTex = track(makeCanvasTex(tobNameC));
+  const tobNameplate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.21, 0.036),
+    new THREE.MeshStandardMaterial({ map: tobNameTex, roughness: 0.42, metalness: 0.3 })
+  );
+  tobNameplate.position.set(-0.08, 0.034, 0.159);
+  tobGroup.add(tobNameplate);
   root.add(tobGroup);
   runtime.registerObject('s7.tobermory_unit', tobGroup, S7_META);
 
@@ -229,10 +246,22 @@ export function createS7LateScene(runtime) {
   micCap.rotation.x = 0.35;
   micGroup.add(micCap);
   root.add(micGroup);
-  // Visible braided mic cable + visible Tobermory & desk lamp AC cords sweeping cleanly off desk edge (I-0070!)
+  // Visible braided mic cable + Tobermory & desk lamp AC cords routed flat past desk rear edge (z = -0.575) and down!
   addBraidedCable(root, [[-0.28, 0.835, 0.21], [-0.36, 0.826, 0.28], [-0.46, 0.835, 0.20], [-0.48, 0.88, 0.12]], 0.007, 0x201e1c);
-  addBraidedCable(root, [[-0.76, 0.86, -0.02], [-0.88, 0.826, -0.14], [-0.96, 0.825, -0.44], [-0.98, 0.72, -0.62]], 0.009, 0x1d1b19);
-  addBraidedCable(root, [[0.70, 0.83, -0.02], [0.80, 0.826, -0.16], [0.86, 0.825, -0.52], [0.88, 0.70, -0.64]], 0.0085, 0x1d1b18);
+  addBraidedCable(root, [
+    [-0.76, 0.86, -0.02],
+    [-0.88, 0.828, -0.18],
+    [-0.95, 0.828, -0.568],
+    [-0.96, 0.805, -0.602],
+    [-0.96, 0.42, -0.612],
+  ], 0.009, 0x1d1b19);
+  addBraidedCable(root, [
+    [0.64, 0.828, -0.12],
+    [0.74, 0.828, -0.28],
+    [0.78, 0.828, -0.568],
+    [0.79, 0.805, -0.602],
+    [0.79, 0.42, -0.612],
+  ], 0.0085, 0x1d1b18);
 
   // 2. Understated Rat-Maze Inconclusive Binder (matte kraft-manila #B49872 -> zero specular glare, dark legible ink!)
   const binderTopMat = new THREE.MeshStandardMaterial({ map: binderOpenTex, roughness: 0.98, metalness: 0.0 });
@@ -266,16 +295,21 @@ export function createS7LateScene(runtime) {
   const lStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.42, 16), satinBrassMat);
   lStem.position.y = 0.23;
   lampGroup.add(lStem);
-  // Deep opaque forest-green outer enamel shade + warm reflective inner cone + brass top finial cap!
+  // Deep opaque forest-green 48-seg outer enamel shade + smooth rolled bottom lip + warm reflective inner cone!
+  const lShadeOuterMat = new THREE.MeshStandardMaterial({ color: 0x1a3d2d, roughness: 0.44, metalness: 0.12, side: THREE.FrontSide });
   const lShadeOuter = new THREE.Mesh(
-    new THREE.ConeGeometry(0.155, 0.135, 32, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x1a3d2d, roughness: 0.44, metalness: 0.12, side: THREE.FrontSide })
+    new THREE.ConeGeometry(0.155, 0.135, 48, 1, true),
+    lShadeOuterMat
   );
   lShadeOuter.position.y = 0.44;
   lShadeOuter.castShadow = true;
   lampGroup.add(lShadeOuter);
+  const lShadeRim = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.005, 10, 48), lShadeOuterMat);
+  lShadeRim.rotation.x = Math.PI / 2;
+  lShadeRim.position.y = 0.373;
+  lampGroup.add(lShadeRim);
   const lShadeInner = new THREE.Mesh(
-    new THREE.ConeGeometry(0.151, 0.131, 24, 1, true),
+    new THREE.ConeGeometry(0.151, 0.131, 48, 1, true),
     new THREE.MeshStandardMaterial({ color: 0xf4dfb4, emissive: 0xdba44a, emissiveIntensity: 0.35, roughness: 0.6, side: THREE.BackSide })
   );
   lShadeInner.position.y = 0.438;
@@ -302,9 +336,45 @@ export function createS7LateScene(runtime) {
   camera.position.set(0.06, 1.44, 1.62);
   camera.lookAt(0.02, 0.94, -0.04);
 
-  let tobermoryOff = false;
-  let binderClosed = false;
-  let lampOff = false;
+  const savedS7 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S7') : null;
+  let tobermoryOff = savedS7 ? Boolean(savedS7.tobermoryOff) : false;
+  let binderClosed = savedS7 ? Boolean(savedS7.binderClosed) : false;
+  let lampOff = savedS7 ? Boolean(savedS7.lampOff) : false;
+  const tobSwitchSpring = new DampedSpring1D({
+    value: tobermoryOff ? -0.35 : 0.35,
+    target: tobermoryOff ? -0.35 : 0.35,
+    stiffness: 220,
+    damping: 16,
+    mass: 0.24,
+  });
+
+  function persistS7() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S7', { tobermoryOff, binderClosed, lampOff });
+  }
+
+  function applyS7Visuals() {
+    tobSwitch.rotation.x = tobermoryOff ? -0.35 : 0.35;
+    if (tobermoryOff) {
+      tobLampMat.color.setHex(0x4b4640);
+      tobLampMat.emissive.setHex(0x000000);
+      tobLampMat.emissiveIntensity = 0;
+      vuFace.material.emissiveIntensity = 0.02;
+    }
+    if (binderClosed) {
+      binderMat.map = binderClosedTex;
+      binderMat.needsUpdate = true;
+      binderMesh.scale.set(0.72, 1.25, 1.0);
+    }
+    if (lampOff) {
+      deskLampLight.intensity = 1.4;
+      lBulbMat.color.setHex(0x6e695e);
+      lBulbMat.emissive.setHex(0x000000);
+      lBulbMat.emissiveIntensity = 0;
+      lShadeInner.material.emissiveIntensity = 0;
+    }
+  }
+  applyS7Visuals();
 
   function updateHud() {
     const allDone = tobermoryOff && binderClosed && lampOff;
@@ -334,11 +404,16 @@ export function createS7LateScene(runtime) {
   function turnOffTobermory() {
     hideHoverTooltip();
     tobermoryOff = true;
-    tobSwitch.rotation.x = -0.35;
+    tobSwitchSpring.target = -0.35;
+    tobSwitchSpring.impulse(-3.6);
+    if (runtime.isCapture) { tobSwitchSpring.snap(-0.35); tobSwitch.rotation.x = -0.35; }
     tobLampMat.color.setHex(0x4b4640);
     tobLampMat.emissive.setHex(0x000000);
     tobLampMat.emissiveIntensity = 0;
+    vuFace.material.emissiveIntensity = 0.02;
+    runtime.world?.dispatch('s7.close_item', { item: 'tobermory' });
     runtime.audio.play('static_off');
+    persistS7();
     checkDone();
     return { ok: true };
   }
@@ -349,7 +424,9 @@ export function createS7LateScene(runtime) {
     binderMat.map = binderClosedTex;
     binderMat.needsUpdate = true;
     binderMesh.scale.set(0.72, 1.25, 1.0);
+    runtime.world?.dispatch('s7.close_item', { item: 'binder' });
     runtime.audio.play('book_page');
+    persistS7();
     checkDone();
     return { ok: true };
   }
@@ -362,7 +439,9 @@ export function createS7LateScene(runtime) {
     lBulbMat.emissive.setHex(0x000000);
     lBulbMat.emissiveIntensity = 0;
     lShadeInner.material.emissiveIntensity = 0;
+    runtime.world?.dispatch('s7.close_item', { item: 'lamp' });
     runtime.audio.play('lamp_off');
+    persistS7();
     checkDone();
     return { ok: true };
   }
@@ -414,7 +493,8 @@ export function createS7LateScene(runtime) {
       if (action?.type === 'off_lamp') return turnOffLamp();
       return { ok: false };
     },
-    update(_dt, elapsed) {
+    update(dt, elapsed) {
+      tobSwitch.rotation.x = tobSwitchSpring.step(dt);
       if (!tobermoryOff) {
         // Subtle erratic amber voice-meter flicker showing Tobermory failing to lock speech clearly
         tobLampMat.emissiveIntensity = 0.52 + Math.abs(Math.sin(elapsed * 7.5)) * 0.42;
@@ -424,6 +504,7 @@ export function createS7LateScene(runtime) {
       return { beat: 's7.b01', tobermoryOff, binderClosed, lampOff };
     },
     dispose() {
+      persistS7();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();

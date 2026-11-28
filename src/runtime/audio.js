@@ -18,7 +18,7 @@ const CUE_CAPTIONS = {
   lever_pull: '【声效】读卡机批量扳手咔嗒落下',
   punch_feed: '【声效】IBM 704 穿孔卡高速吞吐',
   pitcher_clink: '【声效】小银奶壶轻转微响',
-  paper_slide: '【声效】报页与卡片滑过桌面',
+  paper_slide: '【声效】纸页与卡片滑过桌面',
   booklet_crumple: '【声效】会议日程手册被攥紧发出纸响',
   murmur_laugh: '【声效】礼堂台下响起一阵低笑',
   knob_tick: '【声效】电位器旋钮清脆步进',

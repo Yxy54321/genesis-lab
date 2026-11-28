@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { createLeftRightSim } from '../sim/perceptron.js';
+import { DampedSpring1D } from '../runtime/physics.js';
 import {
   createPaperGrainTexture,
   createTerrazzoTexture,
@@ -127,16 +128,22 @@ export function createS1Ibm704Scene(runtime) {
   const disposables = [];
   const track = (t) => { disposables.push(t); return t; };
 
-  // Authentic 1958 IBM 704 perceptron simulation (T1!)
-  const sim = createLeftRightSim({ seed: runtime.seed || 19580707 });
-  let beat = 's1.b01';
-  let manualFed = 0;
-  let leftFed = 0;
-  let rightFed = 0;
+  // Authentic 1958 IBM 704 perceptron simulation (T1!) — hydrated cleanly from Code World Model across Tab revisits!
+  const savedS1 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S1') : null;
+  const sim = savedS1?.sim || createLeftRightSim({ seed: runtime.seed || 19580707 });
+  let beat = savedS1?.beat || 's1.b01';
+  let manualFed = savedS1?.manualFed || 0;
+  let leftFed = savedS1?.leftFed || 0;
+  let rightFed = savedS1?.rightFed || 0;
   let batchRunning = false;
   let batchAccum = 0;
-  let leverTargetRot = -0.35;
-  let headlinesShown = false;
+  const leverSpring = new DampedSpring1D({ value: -0.35, target: -0.35, stiffness: 150, damping: 16, mass: 0.65 });
+  let headlinesShown = Boolean(savedS1?.headlinesShown);
+
+  function persistS1() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S1', { sim, beat, manualFed, leftFed, rightFed, headlinesShown });
+  }
 
   const CAMS = {
     's1.b01': { fov: 44, pos: [0.12, 1.54, 2.66], lookAt: [0.05, 1.10, -0.35] },
@@ -149,7 +156,7 @@ export function createS1Ibm704Scene(runtime) {
   const camLookT = camLook.clone();
   let camFovT = CAMS['s1.b01'].fov;
 
-  renderer.toneMappingExposure = 1.34;
+  renderer.toneMappingExposure = 1.39;
   scene.background = new THREE.Color(0xcdd2d3);
   scene.fog = new THREE.Fog(0xcdd2d3, 10, 24);
 
@@ -437,7 +444,7 @@ export function createS1Ibm704Scene(runtime) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), redMat);
   ball.position.y = 0.24;
   leverPivot.add(ball);
-  leverPivot.rotation.x = leverTargetRot;
+  leverPivot.rotation.x = leverSpring.value;
   leverGroup.add(leverPivot);
   const leverHit = new THREE.Mesh(
     new THREE.BoxGeometry(0.34, 0.44, 0.38),
@@ -631,6 +638,7 @@ export function createS1Ibm704Scene(runtime) {
         buttons: [
           { act: 'zoom_nyt', label: `[1] ${inspectedNews === 'nyt' ? '退回桌景' : '俯身细读《纽约时报》'}` },
           { act: 'zoom_ok', label: `[2] ${inspectedNews === 'ok' ? '退回桌景' : '俯身细读俄克拉荷马头条'}` },
+          { act: 'back_machine', label: '[3] 回到 IBM 704 机台与曲线' },
           { act: 'goto_s2', label: '[Enter] 前往 1958 下半年华盛顿咖啡桌（S2）→', cls: 'wb-primary' },
         ],
       });
@@ -653,11 +661,21 @@ export function createS1Ibm704Scene(runtime) {
     flyProgress = 0;
     setPilotBulb(res.pred);
     liveTape.render(sim.history, sim.firstConvergedAt);
+    runtime.world?.dispatch('s1.feed_card', {
+      manual: true,
+      cards_fed: sim.history.length,
+      manual_cards_fed: manualFed,
+      recent_acc: sim.getRecentAccuracy(10),
+      converged: Boolean(sim.firstConvergedAt),
+      converged_at_card: sim.firstConvergedAt,
+    });
+    persistS1();
     runtime.audio.play('card_place');
     runtime.audio.play('relay_click');
     if (beat === 's1.b01' && manualFed >= 4 && leftFed > 0 && rightFed > 0) {
       runtime.emit('signal', { signal: 's1_manual_cards_fed', count: manualFed });
       applyBeat('s1.b02');
+      persistS1();
     } else {
       updateHud();
     }
@@ -667,13 +685,17 @@ export function createS1Ibm704Scene(runtime) {
   function pullBatchLever({ force = false } = {}) {
     hideHoverTooltip();
     if (!force && beat === 's1.b01' && (manualFed < 4 || leftFed === 0 || rightFed === 0)) {
+      // Strict CWM precondition check + physical lever rattle feedback!
+      runtime.world?.dispatch('s1.pull_batch_lever');
+      leverSpring.impulse(2.4);
       leverHint = `请先交替手动喂满 4 张左/右方块卡（当前 ${manualFed}/4），感受它从乱猜起步，再拉动批量进卡扳手！`;
       runtime.audio.play('relay_click');
       updateHud();
       return { ok: false, reason: 'manual_cards_required' };
     }
     leverHint = '';
-    leverTargetRot = 0.48;
+    leverSpring.target = 0.48;
+    leverSpring.impulse(1.8);
     runtime.audio.play('lever_pull');
     runtime.audio.play('punch_feed');
     // Feed real perceptron steps cleanly until >= 52 cards AND >=90% recent accuracy (capped at 72 cards)
@@ -685,6 +707,11 @@ export function createS1Ibm704Scene(runtime) {
       const last = sim.history[sim.history.length - 1];
       if (last) setPilotBulb(last.pred);
       liveTape.render(sim.history, sim.firstConvergedAt);
+      if (force && manualFed < 4) {
+        runtime.world?.dispatch('s1.feed_card', { manual: true, manual_cards_fed: 4, cards_fed: sim.history.length, recent_acc: sim.getRecentAccuracy(10), converged: true, converged_at_card: sim.firstConvergedAt || sim.history.length });
+      }
+      runtime.world?.dispatch('s1.pull_batch_lever', { cards_fed: sim.history.length, recent_acc: sim.getRecentAccuracy(10), converged: true, converged_at_card: sim.firstConvergedAt || sim.history.length });
+      persistS1();
       runtime.emit('signal', { signal: 's1_perceptron_converged', total: sim.history.length, convergedAt: sim.firstConvergedAt });
       applyBeat('s1.b02');
       return { ok: true, total: sim.history.length };
@@ -693,6 +720,7 @@ export function createS1Ibm704Scene(runtime) {
     batchAccum = 0;
     if (beat === 's1.b01') applyBeat('s1.b02');
     else updateHud();
+    persistS1();
     return { ok: true, started: true };
   }
 
@@ -707,11 +735,17 @@ export function createS1Ibm704Scene(runtime) {
     else if (act === 'show_headlines') applyBeat('s1.b03');
     else if (act === 'zoom_nyt') inspectNewspaper('nyt');
     else if (act === 'zoom_ok') inspectNewspaper('ok');
+    else if (act === 'back_machine') { inspectedNews = null; applyBeat('s1.b02'); }
     else if (act === 'goto_s2') runtime.shell?.gotoScene('S2');
   }
   if (wbEl) wbEl.addEventListener('click', onUiClick);
 
-  applyBeat('s1.b01', true);
+  if (sim.history.length > 0) {
+    liveTape.render(sim.history, sim.firstConvergedAt);
+    const last = sim.history[sim.history.length - 1];
+    if (last) setPilotBulb(last.pred);
+  }
+  applyBeat(beat, true);
   renderer.render(scene, camera);
 
   return {
@@ -779,7 +813,7 @@ export function createS1Ibm704Scene(runtime) {
       }
       camera.position.copy(camPos);
       camera.lookAt(camLook);
-      leverPivot.rotation.x += (leverTargetRot - leverPivot.rotation.x) * Math.min(1, dt * 10);
+      leverPivot.rotation.x = leverSpring.step(dt);
 
       // Animate IBM 704 magnetic tape reels spinning & physical white punch card sliding into reader!
       const reelSpeed = batchRunning ? 5.2 : (flyProgress < 1 ? 2.4 : 0.45);
@@ -804,7 +838,14 @@ export function createS1Ibm704Scene(runtime) {
         }
         if (!needMore()) {
           batchRunning = false;
-          leverTargetRot = -0.35;
+          leverSpring.target = -0.35;
+          runtime.world?.dispatch('s1.pull_batch_lever', {
+            cards_fed: sim.history.length,
+            recent_acc: sim.getRecentAccuracy(10),
+            converged: true,
+            converged_at_card: sim.firstConvergedAt || sim.history.length,
+          });
+          persistS1();
           runtime.emit('signal', { signal: 's1_perceptron_converged', total: sim.history.length, convergedAt: sim.firstConvergedAt });
           updateHud();
         } else {
@@ -822,6 +863,7 @@ export function createS1Ibm704Scene(runtime) {
       };
     },
     dispose() {
+      persistS1();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();

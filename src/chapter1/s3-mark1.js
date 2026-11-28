@@ -7,6 +7,7 @@
  * handwritten postal mail test, 1962 Principles of Neurodynamics spread (Q-011), and L2 provenance drawer.
  */
 import * as THREE from 'three';
+import { DampedSpring1D, Pendulum1D } from '../runtime/physics.js';
 import {
   MarkIPerceptron,
   MARK1_A_UNITS,
@@ -171,28 +172,29 @@ export function createS3Mark1Scene(runtime) {
   const disposables = [];
   const track = (t) => { disposables.push(t); return t; };
 
-  // === REAL DETERMINISTIC PERCEPTRON ENGINE (C3, C4) ===
-  const sim = new MarkIPerceptron({ seed: runtime.seed || 19600623 });
+  // === REAL DETERMINISTIC PERCEPTRON ENGINE (C3, C4) — Hydrated cleanly from Code World Model across Tab revisits! ===
+  const savedS3 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S3') : null;
+  const sim = savedS3?.sim || new MarkIPerceptron({ seed: runtime.seed || 19600623 });
   const printedTrain = createPrintedDataset(12, 1);
   const printedTest = createPrintedDataset(16, 100);
   const handwrittenDeck = createHandwrittenDataset(16, 200);
 
-  let printedCursor = 0;
-  let handwrittenCursor = 0;
-  let currentCard = null; // { letter, style, variant, grid }
-  let lastPrediction = null; // { pred, sum, activations }
-  let cardGraded = false;
-  let printedGradedCount = 0;
-  let gradedLetters = new Set();
-  let unpluggedPeakDropSeen = false;
-  let preUnplugAccuracy = 0;
-  let postUnplugLowestAcc = 1;
-  let handwrittenTestedCount = 0;
-  let bookOpened = false;
+  let printedCursor = savedS3?.printedCursor || 0;
+  let handwrittenCursor = savedS3?.handwrittenCursor || 0;
+  let currentCard = savedS3?.currentCard || null; // { letter, style, variant, grid }
+  let lastPrediction = savedS3?.lastPrediction || null; // { pred, sum, activations }
+  let cardGraded = Boolean(savedS3?.cardGraded);
+  let printedGradedCount = savedS3?.printedGradedCount || 0;
+  let gradedLetters = new Set(savedS3?.gradedLetters || []);
+  let unpluggedPeakDropSeen = Boolean(savedS3?.unpluggedPeakDropSeen);
+  let preUnplugAccuracy = savedS3?.preUnplugAccuracy || 0;
+  let postUnplugLowestAcc = savedS3?.postUnplugLowestAcc ?? 1;
+  let handwrittenTestedCount = savedS3?.handwrittenTestedCount || 0;
+  let bookOpened = Boolean(savedS3?.bookOpened);
   let retinaOverlayOpen = false;
   let provenanceOpen = false;
-  let currentBeat = 's3.b01';
-  const signals = {
+  let currentBeat = savedS3?.currentBeat || 's3.b01';
+  const signals = savedS3?.signals ? { ...savedS3.signals } : {
     s3_first_card_placed: false,
     s3_ab_learned: false,
     s3_cords_unplugged: false,
@@ -200,8 +202,34 @@ export function createS3Mark1Scene(runtime) {
     s3_handwritten_tested: false,
     s3_completed: false,
   };
-  const runLogLines = ['Ready: place printed A or B'];
-  let lastFeedbackText = '尚未放置卡片。请点击桌左印刷字母卡（或下方「放印刷卡 A/B」按钮）。';
+  const s1Conv = runtime.world?.getEntity('s1.ibm704_console')?.state?.converged_at_card;
+  const runLogLines = savedS3?.runLogLines ? [...savedS3.runLogLines] : [
+    s1Conv ? `1958 IBM 704 converged @ #${s1Conv}` : 'Ready: place printed A or B',
+  ];
+  let lastFeedbackText = savedS3?.lastFeedbackText || '尚未放置卡片。请点击桌左印刷字母卡（或下方「放印刷卡 A/B」按钮）。';
+
+  function persistS3() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S3', {
+      sim,
+      printedCursor,
+      handwrittenCursor,
+      currentCard,
+      lastPrediction,
+      cardGraded,
+      printedGradedCount,
+      gradedLetters: Array.from(gradedLetters),
+      unpluggedPeakDropSeen,
+      preUnplugAccuracy,
+      postUnplugLowestAcc,
+      handwrittenTestedCount,
+      bookOpened,
+      currentBeat,
+      signals: { ...signals },
+      runLogLines: runLogLines.slice(-24),
+      lastFeedbackText,
+    });
+  }
 
   // Camera smooth glide state
   const camPosCurrent = new THREE.Vector3(...BEAT_META['s3.b01'].cam.pos);
@@ -245,8 +273,8 @@ export function createS3Mark1Scene(runtime) {
   scene.add(workSpot);
   scene.add(workSpot.target);
 
-  const lampSpill = new THREE.PointLight(0xffb85e, 1.05, 1.7, 1.9);
-  lampSpill.position.set(-1.34, 1.46, 0.24);
+  const lampSpill = new THREE.PointLight(0xffb85e, 0.68, 1.55, 2.0);
+  lampSpill.position.set(-1.36, 1.46, 0.22);
   scene.add(lampSpill);
 
   const rackFill = new THREE.PointLight(0xffe7c2, 8.6, 8.5, 1.12);
@@ -803,6 +831,7 @@ export function createS3Mark1Scene(runtime) {
   batPivot.add(bat);
   batPivot.rotation.z = 0;
   ctrlBox.add(batPivot);
+  const batSpring = new DampedSpring1D({ value: 0, target: 0, stiffness: 210, damping: 18, mass: 0.25 });
   let batTargetZ = 0;
 
   for (const gx of [-0.064, 0.014]) {
@@ -916,29 +945,31 @@ export function createS3Mark1Scene(runtime) {
     pluggedTube.userData.cordIndex = idx;
     cordItem.add(pluggedGroup);
 
-    // Disconnected dangling cord state (upper plug pulled out & dangling freely below lower socket!)
+    // Disconnected dangling cord state pivoted cleanly at lower socket (cfg.b) for true gravity pendulum swing!
     const unpluggedGroup = new THREE.Group();
+    unpluggedGroup.position.set(cfg.b[0], cfg.b[1], 0.435);
     unpluggedGroup.visible = false;
-    const hangX = cfg.b[0] + (idx % 2 === 0 ? -0.05 : 0.05);
-    const hangY = Math.max(0.66, cfg.b[1] - 0.24);
+    const dxHang = idx % 2 === 0 ? -0.05 : 0.05;
+    const dyHang = Math.max(0.66 - cfg.b[1], -0.24);
     const { mesh: hangTube } = addCable(unpluggedGroup, [
-      [cfg.b[0], cfg.b[1], 0.435],
-      [(cfg.b[0] + hangX) / 2, cfg.b[1] - 0.12, 0.50 + cfg.zOut * 0.4],
-      [hangX, hangY, 0.46 + cfg.zOut * 0.3],
+      [0, 0, 0],
+      [dxHang * 0.5, dyHang * 0.5, 0.065 + cfg.zOut * 0.4],
+      [dxHang, dyHang, 0.025 + cfg.zOut * 0.3],
     ], 0.010, cMat, 24);
     hangTube.userData.cordIndex = idx;
     const looseGrip = new THREE.Mesh(looseGripGeo, plugMat);
-    looseGrip.position.set(hangX, hangY - 0.024, 0.46 + cfg.zOut * 0.3);
+    looseGrip.position.set(dxHang, dyHang - 0.024, 0.025 + cfg.zOut * 0.3);
     looseGrip.userData.cordIndex = idx;
     unpluggedGroup.add(looseGrip);
     const loosePin = new THREE.Mesh(loosePinGeo, brassMat);
-    loosePin.position.set(hangX, hangY - 0.056, 0.46 + cfg.zOut * 0.3);
+    loosePin.position.set(dxHang, dyHang - 0.056, 0.025 + cfg.zOut * 0.3);
     loosePin.userData.cordIndex = idx;
     unpluggedGroup.add(loosePin);
 
     cordItem.add(unpluggedGroup);
     patchCordsGroup.add(cordItem);
-    cordViews.push({ idx, pluggedGroup, unpluggedGroup, mat: cMat });
+    const pendulum = new Pendulum1D({ length: 0.26 + idx * 0.018, gravity: 9.81, damping: 1.75 });
+    cordViews.push({ idx, pluggedGroup, unpluggedGroup, mat: cMat, pendulum });
   });
   // Generous flush invisible raycast pad covering Bay 1 patchboard & cords so 3D clicking never misses (I-0048)
   const cordBoardHit = new THREE.Mesh(
@@ -1177,7 +1208,7 @@ export function createS3Mark1Scene(runtime) {
     const pulseUnplug = currentBeat === 's3.b03' && unplugged < 3;
     const pulseHand = currentBeat === 's3.b04' && handwrittenTestedCount === 0;
     const pulseBook = currentBeat === 's3.b04' && handwrittenTestedCount > 0 && !bookOpened;
-    const showPostLearn = currentBeat === 's3.b03' || currentBeat === 's3.b04' || signals.s3_ab_learned;
+    const showPostLearn = currentBeat === 's3.b03' || currentBeat === 's3.b04' || signals.s3_ab_learned || unplugged > 0;
     const showBeat4 = currentBeat === 's3.b04' || signals.s3_relearned_after_unplug || bookOpened;
     const provBtn = runtime.shell ? '' : `<button type="button" data-act="toggle_provenance" class="wb-btn">[I] 史料出处</button>`;
     const nextBtn = signals.s3_completed && runtime.shell
@@ -1287,6 +1318,10 @@ export function createS3Mark1Scene(runtime) {
     provenanceOpen = false;
     if (bookZoomed) {
       bookZoomed = false;
+      bookGroup.position.set(0.32, 0.818, 0.48);
+      bookGroup.rotation.y = -0.22;
+      bookClosedMesh.visible = true;
+      bookOpenMesh.visible = false;
       const cfg = BEAT_META[currentBeat]?.cam || BEAT_META['s3.b04'].cam;
       camPosTarget.set(...cfg.pos);
       camLookTarget.set(...cfg.lookAt);
@@ -1381,6 +1416,7 @@ export function createS3Mark1Scene(runtime) {
     }
 
     lastFeedbackText = `已放上${style === 'handwritten' ? '手写邮政' : '印刷'}卡 "${card.letter}"：20×20 灯阵亮起，机器亮灯猜 RESP ${lastPrediction.pred}（实际${isMatch ? '猜对了' : '猜错了'}）。请扳动 RIGHT / WRONG 开关。`;
+    runtime.world?.dispatch('s3.place_card', { card: card.letter, dataset: style, beat: currentBeat });
     runtime.emit('card_placed', {
       letter: card.letter,
       style,
@@ -1388,6 +1424,7 @@ export function createS3Mark1Scene(runtime) {
       printedAccuracy: Number(pAcc.toFixed(4)),
     });
     updateRunLogAndHud();
+    persistS3();
     return { ok: true, card: { letter: card.letter, style }, pred: lastPrediction.pred, printedAccuracy: pAcc };
   }
 
@@ -1410,6 +1447,8 @@ export function createS3Mark1Scene(runtime) {
       return { ok: false, reason: 'already_graded', stillWrong };
     }
     batTargetZ = isRightBtn ? 0.36 : -0.36;
+    batSpring.target = batTargetZ;
+    batSpring.impulse(isRightBtn ? 3.5 : -3.5);
     const res = sim.applyOperatorFeedback(currentCard.grid, isRightBtn ? 'RIGHT' : 'WRONG');
     cardGraded = true;
 
@@ -1432,7 +1471,14 @@ export function createS3Mark1Scene(runtime) {
     lastPrediction = sim.predict(currentCard.grid);
     setResponseLamps(lastPrediction.pred);
 
-    const { pAcc, unplugged } = getMetrics();
+    const { pAcc, hAcc, unplugged } = getMetrics();
+    runtime.world?.dispatch('s3.place_card', { card: currentCard.letter, dataset: currentCard.style, beat: currentBeat });
+    runtime.world?.dispatch('s3.judge_card', {
+      feedback,
+      printed_acc: pAcc,
+      handwritten_acc: handwrittenTestedCount > 0 ? hAcc : null,
+      weights: Array.from(sim.weights, (w) => Number(w.toFixed(4))),
+    });
     runLogLines.push(`  Switch ${feedback} -> acc ${(pAcc * 100).toFixed(0)}%`);
 
     if (currentCard.style === 'printed') {
@@ -1479,6 +1525,7 @@ export function createS3Mark1Scene(runtime) {
       unplugged,
     });
     updateRunLogAndHud();
+    persistS3();
     return { ok: true, feedback, movedKnobs: movedCount, printedAccuracy: pAcc, weights: res.weights };
   }
 
@@ -1496,6 +1543,11 @@ export function createS3Mark1Scene(runtime) {
     }
     if (idx < 0 || idx >= 8) return { ok: false };
     const nowConnected = sim.toggleCord(idx);
+    if (!nowConnected && cordViews[idx]?.pendulum) {
+      // Physical gravity whip impulse when yanking braided cotton patch cord out of jack!
+      cordViews[idx].pendulum.kick((idx % 2 === 0 ? -1 : 1) * 4.4);
+    }
+    runtime.world?.dispatch('s3.toggle_cord', { cord_idx: idx, connected: nowConnected, force: true });
     refreshCordVisuals();
     runtime.audio.play(nowConnected ? 'cord_plug' : 'cord_unplug', { cordIndex: idx });
 
@@ -1527,6 +1579,7 @@ export function createS3Mark1Scene(runtime) {
       : `已拔断 ${CORD_SPECS[idx].name}（悬空断开 ${unplugged}/8 根）！印刷测试准确率立即变为 ${(pAcc * 100).toFixed(0)}%。`;
     runtime.emit('cord_toggled', { cordIndex: idx, connected: nowConnected, unplugged, printedAccuracy: Number(pAcc.toFixed(4)) });
     updateRunLogAndHud();
+    persistS3();
     return { ok: true, cordIndex: idx, connected: nowConnected, unplugged, printedAccuracy: pAcc };
   }
 
@@ -1549,6 +1602,7 @@ export function createS3Mark1Scene(runtime) {
     runLogLines.push('RESET: pots zeroed');
     lastFeedbackText = '已按下红色 RESET：16 枚权重旋钮机械复位回初始未训练状态。';
     updateRunLogAndHud();
+    persistS3();
     return { ok: true };
   }
 
@@ -1568,10 +1622,11 @@ export function createS3Mark1Scene(runtime) {
     bookAo.visible = true;
     bookClosedMesh.visible = false;
     bookOpenMesh.visible = true;
+    // Slide open 1962 spread cleanly right of ctrlBox so ZERO clipping obscures the left page (r0021 blind playtest catch!)
+    bookGroup.position.set(0.49, 0.822, 0.50);
     bookGroup.rotation.y = 0;
-    // Tactile 3D close-up onto the physical open 1962 Principles of Neurodynamics hardcover spread (I-0044!)
-    camPosTarget.set(0.32, 1.38, 0.84);
-    camLookTarget.set(0.32, 0.83, 0.48);
+    camPosTarget.set(0.49, 1.38, 0.88);
+    camLookTarget.set(0.49, 0.83, 0.50);
     camFovTarget = 34;
     runtime.audio.play('book_page');
     if (!signals.s3_completed) {
@@ -1587,6 +1642,7 @@ export function createS3Mark1Scene(runtime) {
     runtime.emit('book_opened', { title: 'Principles of Neurodynamics (1962)' });
     updateRunLogAndHud();
     if (subtitleEl) subtitleEl.textContent = lastFeedbackText;
+    persistS3();
     return { ok: true, zoomed: true };
   }
 
@@ -1631,8 +1687,20 @@ export function createS3Mark1Scene(runtime) {
   if (workbenchEl) workbenchEl.addEventListener('click', handleUiClick);
   if (modalHostEl) modalHostEl.addEventListener('click', handleUiClick);
 
-  // Initialize Beat 1 view cleanly
-  setBeat('s3.b01', true);
+  // Hydrate persisted Mark I physical state (cords, knobs, easel card, lamps, 1962 book) cleanly on Tab revisit!
+  refreshCordVisuals();
+  if (currentCard) {
+    liveCard.renderCard(currentCard);
+    if (lastPrediction) {
+      setResponseLamps(lastPrediction.pred);
+      liveMonitor.renderGrid(currentCard.grid, currentCard.style === 'handwritten' ? '20x20 MONITOR (POSTAL)' : '20x20 S-UNIT MONITOR');
+    }
+  }
+  if (signals.s3_relearned_after_unplug || bookOpened) {
+    bookGroup.visible = true;
+    bookAo.visible = true;
+  }
+  setBeat(currentBeat, true);
 
   return {
     initialBeat: 's3.b01',
@@ -1717,6 +1785,7 @@ export function createS3Mark1Scene(runtime) {
           lastFeedbackText = `马达权重电位器实时读数（前4枚）：${wSample}。点击单枚旋钮可微调并查看影响。`;
         }
         updateRunLogAndHud();
+        persistS3();
       }
     },
 
@@ -1822,8 +1891,18 @@ export function createS3Mark1Scene(runtime) {
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
 
-      // Smooth mechanical toggle bat tilt
-      batPivot.rotation.z += (batTargetZ - batPivot.rotation.z) * Math.min(1, dt * 14);
+      // Mechanical toggle bat spring detent physics
+      batSpring.target = batTargetZ;
+      batPivot.rotation.z = batSpring.step(dt);
+
+      // Gravity pendulum swing physics for all unplugged dangling patch cords!
+      if (!runtime.isCapture) {
+        for (const cv of cordViews) {
+          if (cv.unpluggedGroup.visible && cv.pendulum) {
+            cv.unpluggedGroup.rotation.z = cv.pendulum.step(dt);
+          }
+        }
+      }
 
       // Smooth motor-driven potentiometer knob rotation strictly toward exact real weights (T8!)
       let knobDirty = false;
@@ -1864,6 +1943,7 @@ export function createS3Mark1Scene(runtime) {
     },
 
     dispose() {
+      persistS3();
       if (workbenchEl) {
         workbenchEl.removeEventListener('click', handleUiClick);
         workbenchEl.innerHTML = '';

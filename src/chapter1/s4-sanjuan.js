@@ -138,19 +138,19 @@ export function createS4SanJuanScene(runtime) {
   scene.background = new THREE.Color(0x8894a0);
   scene.fog = new THREE.Fog(0x8894a0, 9, 24);
 
-  scene.add(new THREE.HemisphereLight(0xc2d4e8, 0x3f434a, 1.05));
-  const hallKey = new THREE.DirectionalLight(0xdce8f4, 1.58);
+  scene.add(new THREE.HemisphereLight(0xb8cee6, 0x353942, 0.88));
+  const hallKey = new THREE.DirectionalLight(0xd4e2f2, 1.32);
   hallKey.position.set(1.5, 4.5, 2.5);
   hallKey.castShadow = true;
   scene.add(hallKey);
-  const screenGlow = new THREE.PointLight(0xeef6ff, 4.8, 8.5, 1.2);
+  const screenGlow = new THREE.PointLight(0xeef6ff, 5.4, 8.8, 1.15);
   screenGlow.position.set(0, 2.0, -0.6);
   scene.add(screenGlow);
 
   // Crisp focused dramatic spotlight isolating standing Minsky against the cool darkened auditorium!
-  const minskySpot = new THREE.SpotLight(0xffe9c2, 0.0, 6.8, Math.PI * 0.26, 0.62, 1.15);
-  minskySpot.position.set(-0.96, 3.2, 1.45);
-  minskySpot.target.position.set(-0.96, 1.2, 0.72);
+  const minskySpot = new THREE.SpotLight(0xffe6ba, 0.0, 7.2, Math.PI * 0.25, 0.56, 1.10);
+  minskySpot.position.set(-0.88, 3.2, 1.35);
+  minskySpot.target.position.set(-0.88, 1.25, 0.48);
   scene.add(minskySpot, minskySpot.target);
 
   const woodTex = track(createWoodTexture({ base: '#7f5331', streak: '#4f301a', seed: 404 }));
@@ -228,6 +228,29 @@ export function createS4SanJuanScene(runtime) {
     slatInst.setMatrixAt(idx, sDummy.matrix);
   });
   root.add(slatInst);
+  // Soft Gaussian warm San Juan tropical sunlight spill grazing the far-left acoustic slats (zero hard polygon edges!)
+  const tropSunC = document.createElement('canvas');
+  tropSunC.width = 256;
+  tropSunC.height = 256;
+  const tctx = tropSunC.getContext('2d');
+  tctx.clearRect(0, 0, 256, 256);
+  const tg = tctx.createRadialGradient(28, 128, 10, 88, 128, 168);
+  tg.addColorStop(0.0, 'rgba(255, 222, 150, 0.42)');
+  tg.addColorStop(0.45, 'rgba(255, 212, 134, 0.18)');
+  tg.addColorStop(1.0, 'rgba(255, 206, 124, 0.0)');
+  tctx.fillStyle = tg;
+  tctx.fillRect(0, 0, 256, 256);
+  const tropSunTex = track(makeCanvasTex(tropSunC));
+  const tropSunMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.2, 3.0),
+    new THREE.MeshBasicMaterial({ map: tropSunTex, transparent: true, depthWrite: false })
+  );
+  tropSunMesh.position.set(-2.95, 2.05, -3.11);
+  root.add(tropSunMesh);
+  const tropRimLight = new THREE.PointLight(0xffcb78, 2.1, 4.2, 1.35);
+  tropRimLight.position.set(-3.45, 2.2, -2.55);
+  scene.add(tropRimLight);
+
   for (const sx of [-3.22, 3.05]) {
     const sconceBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.22, 14), brassMat);
     sconceBase.position.set(sx, 2.28, -3.08);
@@ -287,7 +310,7 @@ export function createS4SanJuanScene(runtime) {
   runtime.registerObject('s4.munson_podium', podiumGroup, S4_META);
   const munsonRig = munson.userData.rig;
 
-  // Marvin Minsky (MIT — distinctive bald head, prominent ears, charcoal suit; separate standing trousers so seated bbox stays 0% HUD overlap!)
+  // Marvin Minsky (MIT — seated facing stage (-Z) in b01; stands & steps clear of chair in b02 to challenge Munson!)
   const minsky = buildStylizedPerson({
     coatColor: 0x383a3e,
     shirtColor: 0xe8e0ce,
@@ -298,7 +321,7 @@ export function createS4SanJuanScene(runtime) {
     seated: true,
   });
   minsky.position.set(-0.96, 0.18, 0.72);
-  minsky.rotation.y = 0.48;
+  minsky.rotation.y = Math.PI - 0.18;
   addAoPlane(root, aoTex, -0.96, 0, 0.72, 0.7, 0.7, 0.8);
   root.add(minsky);
   runtime.registerObject('s4.minsky_figure', minsky, S4_META);
@@ -312,12 +335,12 @@ export function createS4SanJuanScene(runtime) {
     leg.castShadow = true;
     minskyStandingLegs.add(leg);
   }
-  minskyStandingLegs.position.set(-0.96, 0.56, 0.72);
-  minskyStandingLegs.rotation.y = 1.02;
+  minskyStandingLegs.position.set(-0.88, 0.56, 0.44);
+  minskyStandingLegs.rotation.y = 1.12;
   minskyStandingLegs.visible = false;
   root.add(minskyStandingLegs);
 
-  // Neighboring Richard Duda (SRI — distinct slate-navy summer suit, sandy parted hair, NO glasses -> zero resemblance to S2 Rosenblatt!)
+  // Neighboring Richard Duda (SRI — properly seated facing stage (-Z) with back against chair; glances left in b02 to whisper!)
   const duda = buildStylizedPerson({
     coatColor: 0x35495c,
     shirtColor: 0xede6d6,
@@ -328,7 +351,7 @@ export function createS4SanJuanScene(runtime) {
     seated: true,
   });
   duda.position.set(0.98, 0.18, 1.12);
-  duda.rotation.y = -0.52;
+  duda.rotation.y = Math.PI + 0.22;
   addAoPlane(root, aoTex, 0.98, 0, 1.12, 0.7, 0.7, 0.8);
   root.add(duda);
   runtime.registerObject('s4.duda_figure', duda, S4_META);
@@ -379,6 +402,9 @@ export function createS4SanJuanScene(runtime) {
     const attendee = buildStylizedPerson({ coatColor: coat, hairColor: 0x362b21, seated: true });
     attendee.position.set(ax, ay, az);
     attendee.rotation.y = ry;
+    // Rest seated audience arms gently forward over seated thighs (grounded lap posture, zero dangling stubs!)
+    attendee.userData.rig.leftArmPivot.rotation.set(-0.26, 0, 0.06);
+    attendee.userData.rig.rightArmPivot.rotation.set(-0.26, 0, -0.06);
     root.add(attendee);
     audienceRigs.push({ group: attendee, rig: attendee.userData.rig, baseRotY: ry });
   }
@@ -421,12 +447,18 @@ export function createS4SanJuanScene(runtime) {
   const camLookT = camLook.clone();
   let camFovT = CAMS['s4.b01'].fov;
 
-  let beat = 's4.b01';
-  let rosterChecked = false;
-  let bookletCrumpled = false;
+  const savedS4 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S4') : null;
+  let beat = savedS4?.beat || 's4.b01';
+  let rosterChecked = Boolean(savedS4?.rosterChecked);
+  let bookletCrumpled = Boolean(savedS4?.bookletCrumpled);
   let rosterZoomed = false;
-  let glaredAtMinsky = false;
-  let restraintNote = '';
+  let glaredAtMinsky = Boolean(savedS4?.glaredAtMinsky);
+  let restraintNote = savedS4?.restraintNote || '';
+
+  function persistS4() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S4', { beat, rosterChecked, bookletCrumpled, glaredAtMinsky, restraintNote });
+  }
 
   function setCam(key, instant = false) {
     const c = CAMS[key] || CAMS['s4.b01'];
@@ -450,6 +482,7 @@ export function createS4SanJuanScene(runtime) {
     glaredAtMinsky = false;
     setCam(b, instant);
     minskyStandingLegs.visible = (b === 's4.b02');
+    minskyRig.legsGroup.visible = (b !== 's4.b02');
     if (b === 's4.b01') {
       bookletMat.map = bookClosedTex;
       bookletMesh.scale.set(1.0, 1.0, 1.0);
@@ -513,10 +546,12 @@ export function createS4SanJuanScene(runtime) {
   function openRoster() {
     hideHoverTooltip();
     rosterChecked = true;
+    runtime.world?.dispatch('s4.open_roster');
     runtime.audio.play('book_page');
     runtime.audio.play('murmur_laugh');
     runtime.emit('signal', { signal: 's4_absent_roster_checked' });
     setBeat('s4.b02');
+    persistS4();
     // Swoop down to show the opened 3D "F. Rosenblatt (CAL) — ABSENT" roster page first!
     if (!runtime.isCapture) {
       rosterZoomed = true;
@@ -538,15 +573,21 @@ export function createS4SanJuanScene(runtime) {
 
   function crumpleBooklet() {
     hideHoverTooltip();
+    if (!rosterChecked) {
+      rosterChecked = true;
+      runtime.world?.dispatch('s4.open_roster');
+    }
     bookletCrumpled = true;
     pencilSlashT = 1.0;
     slideFlashT = 1.0;
+    runtime.world?.dispatch('s4.crumple_booklet');
     runtime.audio.play('pencil_scratch');
     runtime.audio.play('booklet_crumple');
     runtime.audio.play('slide_click');
     runtime.emit('signal', { signal: 's4_booklet_crumpled_or_marked' });
     setBeat('s4.b03');
     runtime.shell?.markCompleted('S4');
+    persistS4();
     return { ok: true };
   }
 
@@ -586,7 +627,7 @@ export function createS4SanJuanScene(runtime) {
   }
   if (wbEl) wbEl.addEventListener('click', onUiClick);
 
-  setBeat('s4.b01', true);
+  setBeat(beat, true);
   renderer.render(scene, camera);
 
   return {
@@ -651,24 +692,31 @@ export function createS4SanJuanScene(runtime) {
       camera.lookAt(camLook);
 
       // Live 3D kinetic theater animations!
-      // 1. Minsky physically STANDS UP on Beat 2, gestures clearly in open negative space (zero tangent with Munson's mic!)
+      // 1. Minsky sits facing stage in b01, then STANDS UP & steps cleanly clear of his chair in b02 (3/4 dramatic profile!)
+      const mStandX = beat === 's4.b02' ? -0.88 : -0.96;
       const mStandY = beat === 's4.b02' ? 0.56 : 0.18;
-      const mRotY = beat === 's4.b02' ? 0.84 : (beat === 's4.b03' ? 0.72 : 0.48);
-      const mRightArmX = beat === 's4.b02' ? -0.96 + Math.sin(elapsed * 3.5) * 0.07 : (beat === 's4.b03' ? -0.58 : -0.15);
-      const mRightArmZ = beat === 's4.b02' ? -0.32 : -0.12;
-      const mSpotT = beat === 's4.b02' ? 7.6 : (beat === 's4.b03' ? 2.4 : 0.0);
+      const mStandZ = beat === 's4.b02' ? 0.44 : 0.72;
+      const mRotY = beat === 's4.b02' ? 1.14 : (beat === 's4.b03' ? Math.PI - 0.12 : Math.PI - 0.18);
+      const mRightArmX = beat === 's4.b02' ? -1.46 + Math.sin(elapsed * 3.5) * 0.06 : (beat === 's4.b03' ? -0.40 : -0.06);
+      const mRightArmZ = beat === 's4.b02' ? -0.26 : -0.08;
+      const mSpotT = beat === 's4.b02' ? 10.2 : (beat === 's4.b03' ? 2.4 : 0.0);
 
+      minsky.position.x += (mStandX - minsky.position.x) * a;
       minsky.position.y += (mStandY - minsky.position.y) * a;
+      minsky.position.z += (mStandZ - minsky.position.z) * a;
       minsky.rotation.y += (mRotY - minsky.rotation.y) * a;
       minskyRig.rightArmPivot.rotation.x += (mRightArmX - minskyRig.rightArmPivot.rotation.x) * a;
       minskyRig.rightArmPivot.rotation.z += (mRightArmZ - minskyRig.rightArmPivot.rotation.z) * a;
       minskyRig.torsoPivot.rotation.x += ((beat === 's4.b03' ? 0.14 : 0) - minskyRig.torsoPivot.rotation.x) * a;
       minskySpot.intensity += (mSpotT - minskySpot.intensity) * a;
 
-      // 2. Richard Duda leans toward player on Beat 2 and raises calm restraining hand when glaring at Minsky
-      const dRotY = beat === 's4.b02' ? -0.92 : -0.52;
-      const dLeftArmX = glaredAtMinsky ? -0.82 : (beat === 's4.b02' ? -0.35 : -0.15);
-      duda.rotation.y += (dRotY - duda.rotation.y) * a;
+      // 2. Richard Duda remains properly seated facing stage (back against chair!) and turns upper torso/head left in b02 to whisper!
+      const dTorsoY = beat === 's4.b02' ? 0.48 : 0.0;
+      const dHeadY = beat === 's4.b02' ? 0.56 : 0.0;
+      const dLeftArmX = glaredAtMinsky ? -0.78 : (beat === 's4.b02' ? -0.28 : -0.06);
+      duda.rotation.y += ((Math.PI + 0.22) - duda.rotation.y) * a;
+      dudaRig.torsoPivot.rotation.y += (dTorsoY - dudaRig.torsoPivot.rotation.y) * a;
+      dudaRig.headGroup.rotation.y += (dHeadY - dudaRig.headGroup.rotation.y) * a;
       dudaRig.leftArmPivot.rotation.x += (dLeftArmX - dudaRig.leftArmPivot.rotation.x) * a;
 
       // 3. John Munson subtly gestures at podium on Beat 1, pauses awkwardly under Minsky's glare on Beat 2
@@ -704,6 +752,7 @@ export function createS4SanJuanScene(runtime) {
       return { beat, rosterChecked, bookletCrumpled, glaredAtMinsky };
     },
     dispose() {
+      persistS4();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();

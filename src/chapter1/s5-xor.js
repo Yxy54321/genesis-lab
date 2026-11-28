@@ -6,6 +6,7 @@
  * STRICT NO-SPOILER RULE (RUBRICS §12 K-H): NEVER say "XOR is impossible" before player tries auto-train & knobs!
  */
 import * as THREE from 'three';
+import { DampedSpring1D } from '../runtime/physics.js';
 import {
   evaluateXorSingleLayer,
   runXorPerceptronTraining,
@@ -112,7 +113,11 @@ function createLiveLinearGraph() {
       }
     }
 
-    // Draw exact straight boundary line w1*x1 + w2*x2 + bias = 0
+    // Draw exact straight boundary line strictly clipped INSIDE the millimeter inner grid frame [34..478] (zero bleed over bottom equation!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(34, 34, 444, 412);
+    ctx.clip();
     ctx.strokeStyle = '#9e3326';
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -132,8 +137,7 @@ function createLiveLinearGraph() {
     }
     ctx.stroke();
 
-    // Optional 2nd manual hidden-layer dashed teal boundary (I-0055: player proves manually 2 lines CAN split XOR,
-    // contrasting sharply with 1969 learning rule stalling at Δw_hidden = 0.000!)
+    // Optional 2nd manual hidden-layer dashed teal boundary (clipped cleanly inside plot area!)
     if (manualHiddenSolved) {
       ctx.save();
       ctx.strokeStyle = '#1f7a68';
@@ -147,6 +151,7 @@ function createLiveLinearGraph() {
       ctx.stroke();
       ctx.restore();
     }
+    ctx.restore();
 
     // Draw the 4 two-spot points with true target (filled/hollow) and live green/red pass ring
     results.forEach((r) => {
@@ -269,7 +274,9 @@ export function createS5XorScene(runtime) {
     labels.forEach(([txt, xFrac, y]) => {
       ctx.fillText(txt, 512 * xFrac, y);
     });
-    return track(makeCanvasTex(c));
+    const tex = track(makeCanvasTex(c));
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 4);
+    return tex;
   }
   const xorPlateTex = makeFaceplateTex('SINGLE-LAYER THRESHOLD UNIT', [['W1', 0.21, 224], ['W2', 0.50, 224], ['BIAS', 0.79, 224]]);
   const l2PlateTex = makeFaceplateTex('LAYER-2 MODULE', [['AUTO', 0.20, 184], ['H1', 0.54, 184], ['H2', 0.82, 184]], { headerAtBottom: true });
@@ -311,14 +318,26 @@ export function createS5XorScene(runtime) {
   desk.receiveShadow = true;
   root.add(desk);
 
-  // Warm 2800K green-enamel brass lab lamp on left bench + authentic braided cables linking XOR box & Layer-2 module!
-  const labLamp = buildDeskLamp({ shadeColor: 0x224a38, brassMat, lit: true, lightIntensity: 2.8, lightDistance: 3.4 });
+  // Warm 2800K green-enamel brass lab lamp on left bench + authentic braided cables routed flat past desk rear edge (z = -0.625) and down!
+  const labLamp = buildDeskLamp({ shadeColor: 0x224a38, brassMat, lit: true, lightIntensity: 2.6, lightDistance: 3.3 });
   labLamp.position.set(-0.98, 0.82, -0.22);
   addAoPlane(root, aoTex, -0.98, 0.82, -0.22, 0.24, 0.24, 0.86);
   root.add(labLamp);
-  addBraidedCable(root, [[-0.98, 0.83, -0.30], [-1.06, 0.825, -0.58], [-1.10, 0.78, -0.78]], 0.007, 0x22201d);
+  addBraidedCable(root, [
+    [-0.98, 0.828, -0.30],
+    [-1.04, 0.828, -0.46],
+    [-1.07, 0.828, -0.618],
+    [-1.08, 0.805, -0.652],
+    [-1.09, 0.42, -0.662],
+  ], 0.008, 0x22201d);
   addBraidedCable(root, [[0.14, 0.88, -0.14], [0.26, 0.83, -0.28], [0.38, 0.88, -0.22]], 0.009, 0x25282c);
-  addBraidedCable(root, [[-0.26, 0.87, -0.25], [-0.28, 0.825, -0.56], [-0.28, 0.78, -0.78]], 0.010, 0x22201d);
+  addBraidedCable(root, [
+    [-0.26, 0.87, -0.25],
+    [-0.28, 0.828, -0.48],
+    [-0.28, 0.828, -0.618],
+    [-0.28, 0.805, -0.652],
+    [-0.28, 0.42, -0.662],
+  ], 0.010, 0x22201d);
 
   // === 1. TWO-SPOT PERCEPTRON DEMO BOX (s5.xor_box) + BEVELED TRIM + SILK-SCREENED FACEPLATE + 3 TURNABLE KNOBS ===
   const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x262c30, roughness: 0.48, metalness: 0.45 });
@@ -381,11 +400,16 @@ export function createS5XorScene(runtime) {
   cardsGroup.add(lampRail);
   addBraidedCable(root, [[-0.26, 0.84, 0.28], [-0.26, 0.835, 0.23], [-0.26, 0.88, 0.20]], 0.007, 0x24272b);
   const jewelMats = [];
+  const cardEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe3d6b8, roughness: 0.92 });
   const pairs = [[0, 0], [0, 1], [1, 0], [1, 1]];
   pairs.forEach(([x1, x2], idx) => {
     const cx = -0.36 + idx * 0.24;
     const cTex = track(createTwoSpotCardTexture(x1, x2));
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.014, 0.14), new THREE.MeshStandardMaterial({ map: cTex, roughness: 0.9 }));
+    const cTopMat = new THREE.MeshStandardMaterial({ map: cTex, roughness: 0.90 });
+    const card = new THREE.Mesh(
+      new THREE.BoxGeometry(0.21, 0.014, 0.14),
+      [cardEdgeMat, cardEdgeMat, cTopMat, cardEdgeMat, cardEdgeMat, cardEdgeMat]
+    );
     card.position.set(cx, 0.008, 0.008);
     card.castShadow = true;
     cardsGroup.add(card);
@@ -405,7 +429,7 @@ export function createS5XorScene(runtime) {
   // Live 2D Linear Decision-Boundary Graph Paper mounted on a grounded Walnut Tabletop Drafting Easel (all 4 points clear above chassis!)
   const easelWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3b20, roughness: 0.58 });
   const graphGroup = new THREE.Group();
-  graphGroup.position.set(-0.26, 1.255, -0.34);
+  graphGroup.position.set(-0.26, 1.298, -0.34);
   graphGroup.rotation.x = -0.16;
   const graphFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.024), easelWoodMat);
   graphFrame.castShadow = true;
@@ -464,16 +488,22 @@ export function createS5XorScene(runtime) {
   bookGroup.position.set(0.56, 0.82, 0.24);
   bookGroup.rotation.y = -0.22;
   addAoPlane(root, aoTex, 0.56, 0.82, 0.24, 0.34, 0.42, 0.84);
+  // 6-face hardcover UV assignment: cream page edges on +X/+Z/-Z, terracotta cloth spine on -X, cover graphic ONLY on +Y!
+  const bookPageEdgeMat = new THREE.MeshStandardMaterial({ color: 0xefe5ce, roughness: 0.90 });
+  const bookSpineMat = new THREE.MeshStandardMaterial({ color: 0x8b3729, roughness: 0.82 });
+  const bookBackMat = new THREE.MeshStandardMaterial({ color: 0xdccfb4, roughness: 0.86 });
+  const bookCoverTopMat = new THREE.MeshStandardMaterial({ map: bookCoverTex, roughness: 0.82 });
   const bookClosedMesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.24, 0.036, 0.32),
-    new THREE.MeshStandardMaterial({ map: bookCoverTex, roughness: 0.82 })
+    [bookPageEdgeMat, bookSpineMat, bookCoverTopMat, bookBackMat, bookPageEdgeMat, bookPageEdgeMat]
   );
   bookClosedMesh.position.y = 0.018;
   bookClosedMesh.castShadow = true;
   bookGroup.add(bookClosedMesh);
+  const bookOpenTopMat = new THREE.MeshStandardMaterial({ map: bookSpreadTex, roughness: 0.86 });
   const bookOpenMesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.48, 0.022, 0.32),
-    new THREE.MeshStandardMaterial({ map: bookSpreadTex, roughness: 0.86 })
+    [bookPageEdgeMat, bookPageEdgeMat, bookOpenTopMat, bookBackMat, bookPageEdgeMat, bookPageEdgeMat]
   );
   bookOpenMesh.position.y = 0.016;
   bookOpenMesh.visible = false;
@@ -568,20 +598,69 @@ export function createS5XorScene(runtime) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
-  // === REAL LIVE SIMULATION STATE (T5 & T9) ===
-  let beat = 's5.b01';
-  let mode = 'and'; // 'and' (both black) -> 'xor' (two different colors)
-  let w1 = 0.4;
-  let w2 = -0.3;
-  let bias = -0.2;
-  let xorAutoRan = false;
-  let xorManualTwists = 0;
+  // === REAL LIVE SIMULATION STATE (T5 & T9) + CROSS-SCENE CWM PERSISTENCE ===
+  const savedS5 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S5') : null;
+  let beat = savedS5 ? savedS5.beat : 's5.b01';
+  let mode = savedS5 ? savedS5.mode : 'and'; // 'and' (both black) -> 'xor' (two different colors)
+  let w1 = savedS5 ? savedS5.w1 : 0.4;
+  let w2 = savedS5 ? savedS5.w2 : -0.3;
+  let bias = savedS5 ? savedS5.bias : -0.2;
+  let xorAutoRan = savedS5 ? Boolean(savedS5.xorAutoRan) : false;
+  let xorManualTwists = savedS5 ? savedS5.xorManualTwists : 0;
   let xorOscStep = 0;
   let xorOscFrames = null;
-  let layer2On = false;
-  let layer2StalledTested = false;
-  let manualHiddenSolved = false;
+  let layer2On = savedS5 ? Boolean(savedS5.layer2On) : false;
+  let layer2StalledTested = savedS5 ? Boolean(savedS5.layer2StalledTested) : false;
+  let manualHiddenSolved = savedS5 ? Boolean(savedS5.manualHiddenSolved) : false;
+  let activeDragDist = 0;
   const l2Sim = createXorTwoLayerNoBackpropSim({ seed: 196901 });
+
+  // Deterministic spring physics for Bakelite potentiometers, brass Layer-2 toggle & sliding funding folder!
+  const knobW1Spring = new DampedSpring1D({ value: -w1 * 0.9, target: -w1 * 0.9, stiffness: 220, damping: 18, mass: 0.25 });
+  const knobW2Spring = new DampedSpring1D({ value: -w2 * 0.9, target: -w2 * 0.9, stiffness: 220, damping: 18, mass: 0.25 });
+  const knobBiasSpring = new DampedSpring1D({ value: -bias * 0.9, target: -bias * 0.9, stiffness: 220, damping: 18, mass: 0.25 });
+  const l2BatSpring = new DampedSpring1D({ value: layer2On ? -0.35 : 0.35, target: layer2On ? -0.35 : 0.35, stiffness: 230, damping: 16, mass: 0.22 });
+  const envSlideSpring = new DampedSpring1D({ value: layer2StalledTested ? 0.92 : 0.62, target: 0.92, stiffness: 88, damping: 15, mass: 0.55 });
+
+  function persistS5() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S5', {
+      beat,
+      mode,
+      w1,
+      w2,
+      bias,
+      xorAutoRan,
+      xorManualTwists,
+      layer2On,
+      layer2StalledTested,
+      manualHiddenSolved,
+    });
+  }
+
+  function syncWorldWeights(extra = {}) {
+    runtime.world?.dispatch('s5.set_weights', {
+      beat,
+      mode,
+      w1,
+      w2,
+      bias,
+      xor_auto_ran: xorAutoRan,
+      xor_manual_twists: xorManualTwists,
+      manual_hidden_solved: manualHiddenSolved,
+      ...extra,
+    });
+  }
+
+  if (layer2StalledTested) {
+    l2Bat.rotation.z = -0.35;
+    stallLampMat.color.setHex(0xffb84d);
+    stallLampMat.emissive.setHex(0xe88b1e);
+    stallLampMat.emissiveIntensity = 0.85;
+    envGroup.visible = true;
+    envGroup.position.x = 0.92;
+  }
+  runtime.activeBeatId = beat;
 
   function evaluateCurrent() {
     if (mode === 'and') {
@@ -605,9 +684,17 @@ export function createS5XorScene(runtime) {
 
   function syncVisuals() {
     const ev = evaluateCurrent();
-    knobW1.rotation.y = -w1 * 0.9;
-    knobW2.rotation.y = -w2 * 0.9;
-    knobBias.rotation.y = -bias * 0.9;
+    knobW1Spring.target = -w1 * 0.9;
+    knobW2Spring.target = -w2 * 0.9;
+    knobBiasSpring.target = -bias * 0.9;
+    if (runtime.isCapture || runtime.shell?.settings?.reducedMotion) {
+      knobW1Spring.snap(-w1 * 0.9);
+      knobW2Spring.snap(-w2 * 0.9);
+      knobBiasSpring.snap(-bias * 0.9);
+      knobW1.rotation.y = -w1 * 0.9;
+      knobW2.rotation.y = -w2 * 0.9;
+      knobBias.rotation.y = -bias * 0.9;
+    }
     ev.results.forEach((r, idx) => {
       const ok = manualHiddenSolved ? true : r.ok;
       jewelMats[idx].color.setHex(ok ? 0x3ba861 : 0xc93d30);
@@ -678,6 +765,8 @@ export function createS5XorScene(runtime) {
     mode = 'and';
     w1 = 1.0; w2 = 1.0; bias = -1.5; // real linear solution for AND
     runtime.audio.play('motor_whir');
+    syncWorldWeights({ and_passed: true });
+    persistS5();
     runtime.emit('signal', { signal: 's5_linear_baseline_passed' });
     updateHud();
     return { ok: true, correct: 4 };
@@ -690,6 +779,8 @@ export function createS5XorScene(runtime) {
     runtime.activeBeatId = 's5.b02';
     w1 = 0.6; w2 = 0.6; bias = -0.3;
     runtime.audio.play('switch_wrong');
+    syncWorldWeights();
+    persistS5();
     updateHud();
     return { ok: true };
   }
@@ -706,6 +797,8 @@ export function createS5XorScene(runtime) {
     const last = res.tailSnapshots[res.tailSnapshots.length - 1];
     w1 = last.w1; w2 = last.w2; bias = last.bias;
     runtime.audio.play('motor_whir');
+    syncWorldWeights({ xor_auto_ran: true });
+    persistS5();
     updateHud();
     return { ok: true, zeroErrorReached: res.zeroErrorReached, oscillating: res.oscillating };
   }
@@ -741,10 +834,12 @@ export function createS5XorScene(runtime) {
       if (n > max) n = min + (n - max);
       return Number(n.toFixed(2));
     };
-    if (which === 'w1') w1 = stepWrap(w1, 0.55, -1.8, 1.8);
-    else if (which === 'w2') w2 = stepWrap(w2, 0.55, -1.8, 1.8);
-    else bias = stepWrap(bias, 0.45, -1.6, 1.6);
+    if (which === 'w1') { w1 = stepWrap(w1, 0.55, -1.8, 1.8); knobW1Spring.impulse(-3.2); }
+    else if (which === 'w2') { w2 = stepWrap(w2, 0.55, -1.8, 1.8); knobW2Spring.impulse(-3.2); }
+    else { bias = stepWrap(bias, 0.45, -1.6, 1.6); knobBiasSpring.impulse(-3.2); }
     runtime.audio.play('knob_tick');
+    syncWorldWeights();
+    persistS5();
     if (xorAutoRan && xorManualTwists >= 2) {
       runtime.emit('signal', { signal: 's5_xor_wall_discovered' });
     }
@@ -763,6 +858,8 @@ export function createS5XorScene(runtime) {
     manualHiddenSolved = true;
     runtime.audio.play('knob_tick');
     runtime.audio.play('switch_right');
+    syncWorldWeights({ manual_hidden_solved: true });
+    persistS5();
     updateHud();
     return { ok: true, manualHiddenSolved: true };
   }
@@ -774,14 +871,33 @@ export function createS5XorScene(runtime) {
     manualHiddenSolved = false;
     beat = 's5.b03';
     runtime.activeBeatId = 's5.b03';
+    mode = 'xor';
     layer2On = true;
-    l2Bat.rotation.z = -0.35;
+    l2BatSpring.target = -0.35;
+    l2BatSpring.impulse(-4.0);
+    if (runtime.isCapture) {
+      l2BatSpring.snap(-0.35);
+      l2Bat.rotation.z = -0.35;
+    }
     const stepRes = l2Sim.stepEpoch(0.2);
     layer2StalledTested = true;
     stallLampMat.color.setHex(0xffb84d);
     stallLampMat.emissive.setHex(0xe88b1e);
     stallLampMat.emissiveIntensity = 0.85;
-    envGroup.visible = true;
+    if (!envGroup.visible) {
+      envGroup.visible = true;
+      if (runtime.isCapture) {
+        envSlideSpring.snap(0.92);
+        envGroup.position.x = 0.92;
+      } else {
+        envSlideSpring.snap(0.58);
+        envSlideSpring.target = 0.92;
+        envSlideSpring.impulse(0.65);
+      }
+    }
+    runtime.world?.dispatch('s5.set_weights', { beat, mode, w1, w2, bias, manual_hidden_solved: false });
+    runtime.world?.dispatch('s5.test_layer2', { hidden_delta_norm: stepRes.hiddenDeltaNorm });
+    persistS5();
     runtime.audio.play('motor_stall');
     runtime.audio.play('paper_slide');
     runtime.emit('signal', { signal: 's5_layer2_and_funding_seen', hiddenDeltaNorm: stepRes.hiddenDeltaNorm });
@@ -801,7 +917,7 @@ export function createS5XorScene(runtime) {
     else if (act === 'twist_w1') twistKnob('w1');
     else if (act === 'twist_w2') twistKnob('w2');
     else if (act === 'twist_b') twistKnob('bias');
-    else if (act === 'enter_b03') { beat = 's5.b03'; runtime.activeBeatId = 's5.b03'; updateHud(); }
+    else if (act === 'enter_b03') { beat = 's5.b03'; runtime.activeBeatId = 's5.b03'; syncWorldWeights(); persistS5(); updateHud(); }
     else if (act === 'manual_hidden') manualTwistHidden();
     else if (act === 'test_layer2') testLayer2();
     else if (act === 'goto_s6') runtime.shell?.gotoScene('S6');
@@ -820,6 +936,8 @@ export function createS5XorScene(runtime) {
         beat = 's5.b02'; mode = 'xor'; xorAutoRan = true; xorManualTwists = 2; w1 = 0.8; w2 = 0.8; bias = -0.4; envGroup.visible = false;
       } else {
         beat = 's5.b03'; mode = 'xor'; layer2On = true; layer2StalledTested = true; envGroup.visible = true;
+        envGroup.position.x = 0.92;
+        l2Bat.rotation.z = -0.35;
         stallLampMat.color.setHex(0xffb84d); stallLampMat.emissive.setHex(0xe88b1e); stallLampMat.emissiveIntensity = 0.85;
       }
       runtime.activeBeatId = beat;
@@ -845,6 +963,8 @@ export function createS5XorScene(runtime) {
         bias = Number((-(w1 * (nx * 0.5 + 0.5) + w2 * (ny * 0.5 + 0.5))).toFixed(2));
         xorManualTwists += 1;
         runtime.audio.play('knob_tick');
+        syncWorldWeights();
+        persistS5();
         if (xorAutoRan && xorManualTwists >= 2) runtime.emit('signal', { signal: 's5_xor_wall_discovered' });
         updateHud();
       } else if (semanticId === 's5.xor_box' || semanticId === 's5.two_spot_cards') {
@@ -860,12 +980,64 @@ export function createS5XorScene(runtime) {
         runtime.shell?.gotoScene('S6');
       }
     },
+    onObjectDrag(semanticId, dx, dy, hit) {
+      const clamp = (v, lo, hi) => Number(Math.max(lo, Math.min(hi, v)).toFixed(2));
+      if (semanticId === 's5.knob_w1' || semanticId === 's5.knob_w2' || semanticId === 's5.knob_bias') {
+        if (bookZoomed) setBookZoom(false);
+        xorOscFrames = null;
+        if (beat === 's5.b01') {
+          mode = 'xor';
+          beat = 's5.b02';
+          runtime.activeBeatId = 's5.b02';
+        }
+        const delta = (dx - dy * 0.35) * 0.014;
+        if (semanticId === 's5.knob_w1') w1 = clamp(w1 + delta, -1.8, 1.8);
+        else if (semanticId === 's5.knob_w2') w2 = clamp(w2 + delta, -1.8, 1.8);
+        else bias = clamp(bias + delta, -1.6, 1.6);
+        activeDragDist += Math.hypot(dx, dy);
+        syncVisuals();
+      } else if (semanticId === 's5.linear_graph_paper') {
+        if (bookZoomed) setBookZoom(false);
+        xorOscFrames = null;
+        if (beat === 's5.b01') {
+          mode = 'xor';
+          beat = 's5.b02';
+          runtime.activeBeatId = 's5.b02';
+        }
+        if (hit?.point) {
+          const lp = graphGroup.worldToLocal(hit.point.clone());
+          const nx = Math.max(-1, Math.min(1, lp.x / 0.28));
+          const ny = Math.max(-1, Math.min(1, lp.y / 0.28));
+          const ang = Math.atan2(ny, nx);
+          w1 = clamp(Math.cos(ang) * 1.6, -1.8, 1.8);
+          w2 = clamp(Math.sin(ang) * 1.6, -1.8, 1.8);
+          bias = clamp(-(w1 * (nx * 0.5 + 0.5) + w2 * (ny * 0.5 + 0.5)), -1.6, 1.6);
+        } else {
+          w1 = clamp(w1 + dx * 0.012, -1.8, 1.8);
+          w2 = clamp(w2 - dy * 0.012, -1.8, 1.8);
+        }
+        activeDragDist += Math.hypot(dx, dy);
+        syncVisuals();
+      }
+    },
+    onObjectPointerUp(semanticId) {
+      if (activeDragDist >= 6 && (semanticId?.startsWith('s5.knob_') || semanticId === 's5.linear_graph_paper')) {
+        xorManualTwists += 1;
+        runtime.audio.play('knob_tick');
+        syncWorldWeights();
+        persistS5();
+        if (xorAutoRan && xorManualTwists >= 2) runtime.emit('signal', { signal: 's5_xor_wall_discovered' });
+        updateHud();
+      }
+      activeDragDist = 0;
+    },
     onObjectHover(semanticId, _hit, ev) {
-      renderer.domElement.style.cursor = semanticId ? 'pointer' : 'default';
-      if (semanticId === 's5.knob_w1') updateHoverTooltip(`旋钮 w1 = ${w1.toFixed(1)}（点击累积旋转调整直线斜率）`, ev);
-      else if (semanticId === 's5.knob_w2') updateHoverTooltip(`旋钮 w2 = ${w2.toFixed(1)}（点击累积旋转调整直线斜率）`, ev);
-      else if (semanticId === 's5.knob_bias') updateHoverTooltip(`阈值旋钮 b = ${bias.toFixed(1)}（点击累积平移分界线）`, ev);
-      else if (semanticId === 's5.linear_graph_paper') updateHoverTooltip('实时二维坐标纸：直接点击任意方位即可现场旋转/平移红色分界直线！', ev);
+      const isDragKnob = semanticId === 's5.knob_w1' || semanticId === 's5.knob_w2' || semanticId === 's5.knob_bias';
+      renderer.domElement.style.cursor = isDragKnob ? 'ew-resize' : (semanticId === 's5.linear_graph_paper' ? 'grab' : (semanticId ? 'pointer' : 'default'));
+      if (semanticId === 's5.knob_w1') updateHoverTooltip(`旋钮 w1 = ${w1.toFixed(1)}（点击或左右拖拽连续旋转直线斜率）`, ev);
+      else if (semanticId === 's5.knob_w2') updateHoverTooltip(`旋钮 w2 = ${w2.toFixed(1)}（点击或左右拖拽连续旋转直线斜率）`, ev);
+      else if (semanticId === 's5.knob_bias') updateHoverTooltip(`阈值旋钮 b = ${bias.toFixed(1)}（点击或左右拖拽连续平移分界线）`, ev);
+      else if (semanticId === 's5.linear_graph_paper') updateHoverTooltip('实时二维坐标纸：直接点击或按住拖拽即可实时旋转/平移红色分界直线！', ev);
       else if (semanticId === 's5.layer2_switch' || semanticId === 's5.hidden_knobs_stalled') updateHoverTooltip('第二层实验模块（点击合上测试隐藏层旋钮）', ev);
       else if (semanticId === 's5.perceptrons_book') updateHoverTooltip('1969《Perceptrons》— Minsky & Papert（点击翻开 3D 书页）', ev);
       else if (semanticId === 's5.funding_envelopes') updateHoverTooltip('政府经费档案袋 → 符号主义 AI（点击进入 S6）', ev);
@@ -899,6 +1071,15 @@ export function createS5XorScene(runtime) {
       camera.position.copy(camPos);
       camera.lookAt(camLook);
 
+      // Tactile damped-spring potentiometer knobs, brass toggle switch & sliding manila funding folder!
+      if (!runtime.isCapture) {
+        knobW1.rotation.y = knobW1Spring.step(dt);
+        knobW2.rotation.y = knobW2Spring.step(dt);
+        knobBias.rotation.y = knobBiasSpring.step(dt);
+        l2Bat.rotation.z = l2BatSpring.step(dt);
+        if (envGroup.visible) envGroup.position.x = envSlideSpring.step(dt);
+      }
+
       // Visual live oscillation of the straight line when auto-XOR runs (authentic T5 limit cycle!)
       if (xorOscFrames && xorOscStep < xorOscFrames.length && !runtime.isCapture) {
         xorOscStep += dt * 7;
@@ -909,9 +1090,10 @@ export function createS5XorScene(runtime) {
       }
     },
     getState() {
-      return { beat, mode, w1, w2, bias, xorAutoRan, xorManualTwists, layer2On, layer2StalledTested };
+      return { beat, mode, w1, w2, bias, xorAutoRan, xorManualTwists, layer2On, layer2StalledTested, manualHiddenSolved };
     },
     dispose() {
+      persistS5();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();

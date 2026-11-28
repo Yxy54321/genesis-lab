@@ -37,6 +37,8 @@ export function createCardTexture({
   bg = '#ebe0c8',
   border = '#a9936c',
   accent = '#7d3428',
+  ink = '#181410',
+  subInk = '#3a2f23',
   width = 512,
   height = 340,
 } = {}) {
@@ -49,23 +51,23 @@ export function createCardTexture({
   ctx.strokeStyle = border;
   ctx.lineWidth = 8;
   ctx.strokeRect(8, 8, width - 16, height - 16);
-  ctx.strokeStyle = 'rgba(90,72,48,0.22)';
+  ctx.strokeStyle = 'rgba(72,56,36,0.24)';
   ctx.lineWidth = 2;
   for (let y = 104; y < height - 24; y += 34) {
     ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(width - 24, y); ctx.stroke();
   }
   ctx.fillStyle = accent;
   ctx.fillRect(24, 24, width - 48, 8);
-  ctx.fillStyle = '#1f1a15';
+  ctx.fillStyle = ink;
   ctx.font = 'bold 26px Georgia, serif';
   ctx.fillText(title, 28, 66);
   if (subtitle) {
-    ctx.fillStyle = '#5a4935';
+    ctx.fillStyle = subInk;
     ctx.font = 'bold 17px "Courier New", monospace';
     ctx.fillText(subtitle, 28, 94);
   }
-  ctx.fillStyle = '#25201a';
-  ctx.font = '20px Georgia, serif';
+  ctx.fillStyle = ink;
+  ctx.font = 'bold 20px Georgia, serif';
   lines.forEach((ln, i) => {
     ctx.fillText(ln, 28, 132 + i * 34);
   });
@@ -330,6 +332,22 @@ export function buildStylizedPerson({
       leg.castShadow = true;
       legsGroup.add(leg);
     }
+  } else if (seated) {
+    // Grounded seated trousers (pelvis cushion + forward thighs + knees) resting squarely on chair seat (y = 0.44..0.54, zero floating waist!)
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.192, 0.12, 22), trouserMat);
+    pelvis.scale.set(1.04, 1.0, 0.72);
+    pelvis.position.set(0, baseY - 0.04, 0.02);
+    legsGroup.add(pelvis);
+    for (const lx of [-0.095, 0.095]) {
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.060, 0.28, 14), trouserMat);
+      thigh.rotation.x = Math.PI / 2;
+      thigh.position.set(lx, baseY - 0.045, 0.14);
+      thigh.castShadow = true;
+      legsGroup.add(thigh);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.34, 14), trouserMat);
+      shin.position.set(lx, baseY - 0.22, 0.255);
+      legsGroup.add(shin);
+    }
   }
   g.add(legsGroup);
 
@@ -337,106 +355,168 @@ export function buildStylizedPerson({
   torsoPivot.position.set(0, baseY, 0);
   g.add(torsoPivot);
 
-  // Sculpted continuous LatheGeometry suit jacket bust (smooth anatomical shoulder slope — ZERO protruding ball joints!)
+  // High-subdivision sculpted LatheGeometry tailored suit jacket bust (36 radial segments -> smooth museum-bust shoulders!)
   const bustProfile = [
     new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.205, 0.0),
-    new THREE.Vector2(0.215, 0.14),
-    new THREE.Vector2(0.228, 0.36),
-    new THREE.Vector2(0.218, 0.47),
-    new THREE.Vector2(0.165, 0.53),
-    new THREE.Vector2(0.088, 0.56),
+    new THREE.Vector2(0.198, 0.0),
+    new THREE.Vector2(0.208, 0.14),
+    new THREE.Vector2(0.218, 0.28),
+    new THREE.Vector2(0.220, 0.36),
+    new THREE.Vector2(0.212, 0.46),
+    new THREE.Vector2(0.168, 0.525),
+    new THREE.Vector2(0.092, 0.56),
     new THREE.Vector2(0.0, 0.56),
   ];
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(bustProfile, 24), coatMat);
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(bustProfile, 36), coatMat);
   torso.scale.set(1.04, 1.0, 0.66);
   torso.castShadow = true;
   torsoPivot.add(torso);
 
-  // Flush sculpted shirt V-front & narrow 1960s tie nested cleanly inside the front chest (ZERO protruding white cone!)
-  const shirtShape = new THREE.Shape();
-  shirtShape.moveTo(0, -0.17);
-  shirtShape.lineTo(0.062, 0.01);
-  shirtShape.lineTo(-0.062, 0.01);
-  shirtShape.closePath();
-  const shirtV = new THREE.Mesh(new THREE.ShapeGeometry(shirtShape), shirtMat);
-  shirtV.position.set(0, 0.535, 0.144);
-  shirtV.rotation.x = -0.14;
-  torsoPivot.add(shirtV);
-
-  const collarRing = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.042, 16), shirtMat);
-  collarRing.position.set(0, 0.558, 0.006);
+  // Flush curved LatheGeometry chest patch conforming 100% to torso curvature (ZERO floating V-neck or oblique tie drift!)
+  const collarRing = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.080, 0.058, 22), shirtMat);
+  collarRing.position.set(0, 0.556, 0.008);
   torsoPivot.add(collarRing);
 
-  const tieShape = new THREE.Shape();
-  tieShape.moveTo(-0.011, 0.0);
-  tieShape.lineTo(0.011, 0.0);
-  tieShape.lineTo(0.017, -0.145);
-  tieShape.lineTo(0, -0.165);
-  tieShape.lineTo(-0.017, -0.145);
-  tieShape.closePath();
-  const tie = new THREE.Mesh(new THREE.ShapeGeometry(tieShape), tieMat);
-  tie.position.set(0, 0.535, 0.149);
-  tie.rotation.x = -0.14;
-  torsoPivot.add(tie);
+  const chestC = document.createElement('canvas');
+  chestC.width = 256;
+  chestC.height = 256;
+  const chCtx = chestC.getContext('2d');
+  chCtx.clearRect(0, 0, 256, 256);
+  const toCss = (hex) => '#' + new THREE.Color(hex).getHexString();
+  const lapelCss = '#' + new THREE.Color(coatColor).multiplyScalar(0.76).getHexString();
+  const lapelEdgeCss = '#' + new THREE.Color(coatColor).multiplyScalar(0.58).getHexString();
+  // Crisp notched 1960s suit lapels flanking the shirt V
+  chCtx.fillStyle = lapelCss;
+  chCtx.strokeStyle = lapelEdgeCss;
+  chCtx.lineWidth = 3;
+  // Left lapel
+  chCtx.beginPath();
+  chCtx.moveTo(64, 0);
+  chCtx.lineTo(36, 76);
+  chCtx.lineTo(54, 88);
+  chCtx.lineTo(42, 108);
+  chCtx.lineTo(128, 224);
+  chCtx.lineTo(128, 196);
+  chCtx.lineTo(80, 0);
+  chCtx.closePath();
+  chCtx.fill();
+  chCtx.stroke();
+  // Right lapel
+  chCtx.beginPath();
+  chCtx.moveTo(192, 0);
+  chCtx.lineTo(220, 76);
+  chCtx.lineTo(202, 88);
+  chCtx.lineTo(214, 108);
+  chCtx.lineTo(128, 224);
+  chCtx.lineTo(128, 196);
+  chCtx.lineTo(176, 0);
+  chCtx.closePath();
+  chCtx.fill();
+  chCtx.stroke();
+  // Tailored white shirt V cleanly seated inside lapels
+  chCtx.fillStyle = toCss(shirtColor);
+  chCtx.beginPath();
+  chCtx.moveTo(76, 0);
+  chCtx.lineTo(180, 0);
+  chCtx.lineTo(128, 206);
+  chCtx.closePath();
+  chCtx.fill();
+  // Centered narrow 1960s necktie + subtle knot & shadow
+  chCtx.fillStyle = 'rgba(0,0,0,0.18)';
+  chCtx.beginPath();
+  chCtx.moveTo(118, 8);
+  chCtx.lineTo(142, 8);
+  chCtx.lineTo(148, 184);
+  chCtx.lineTo(131, 206);
+  chCtx.lineTo(116, 184);
+  chCtx.closePath();
+  chCtx.fill();
+  chCtx.fillStyle = toCss(tieColor);
+  chCtx.beginPath();
+  chCtx.moveTo(116, 4);
+  chCtx.lineTo(140, 4);
+  chCtx.lineTo(135, 36);
+  chCtx.lineTo(143, 182);
+  chCtx.lineTo(128, 204);
+  chCtx.lineTo(113, 182);
+  chCtx.lineTo(121, 36);
+  chCtx.closePath();
+  chCtx.fill();
+  // Subtle suit jacket button below the V
+  chCtx.fillStyle = lapelEdgeCss;
+  chCtx.beginPath();
+  chCtx.arc(128, 238, 7, 0, Math.PI * 2);
+  chCtx.fill();
 
-  const lapelMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(coatColor).multiplyScalar(0.84), roughness: 0.85 });
-  for (const side of [-1, 1]) {
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.165, 0.010), lapelMat);
-    lapel.position.set(side * 0.056, 0.455, 0.140);
-    lapel.rotation.z = side * -0.28;
-    lapel.rotation.y = side * 0.24;
-    lapel.rotation.x = -0.10;
-    torsoPivot.add(lapel);
-  }
+  const chestTex = makeCanvasTex(chestC);
+  const chestProfile = [
+    new THREE.Vector2(0.2215, 0.28),
+    new THREE.Vector2(0.2235, 0.36),
+    new THREE.Vector2(0.2155, 0.46),
+    new THREE.Vector2(0.1715, 0.525),
+    new THREE.Vector2(0.0955, 0.56),
+  ];
+  const chestPatch = new THREE.Mesh(
+    new THREE.LatheGeometry(chestProfile, 24, -0.52, 1.04),
+    new THREE.MeshStandardMaterial({ map: chestTex, transparent: true, alphaTest: 0.15, roughness: 0.92, metalness: 0.0 })
+  );
+  chestPatch.scale.set(1.04, 1.0, 0.66);
+  torsoPivot.add(chestPatch);
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.585, 0);
   torsoPivot.add(headGroup);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.10, 14), skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.10, 16), skinMat);
   headGroup.add(neck);
 
-  // Sculpted documentary silhouette head + subtle nose ridge + sculpted ears (wide ears for Minsky per style-bible §4!)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.122, 22, 18), skinMat);
-  head.scale.set(0.92, 1.08, 0.96);
-  head.position.y = 0.145;
+  // Clean dignified sculptural museum-bust oval head + smooth jaw transition + ears (zero uncanny facial slits!)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.122, 32, 24), skinMat);
+  head.scale.set(0.91, 1.08, 0.96);
+  head.position.y = 0.148;
   head.castShadow = true;
   headGroup.add(head);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.038, 8), skinMat);
-  nose.rotation.x = Math.PI * 0.45;
-  nose.position.set(0, 0.135, 0.118);
-  headGroup.add(nose);
+  const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.062, 0.068, 22), skinMat);
+  jaw.scale.set(0.95, 1.0, 0.88);
+  jaw.position.set(0, 0.072, 0.010);
+  headGroup.add(jaw);
 
   const earW = wideEars ? 0.028 : 0.017;
   const earH = wideEars ? 0.046 : 0.036;
   for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(earW, 10, 8), skinMat);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(earW, 12, 10), skinMat);
     ear.scale.set(0.62, earH / earW, 0.55);
     ear.position.set(side * (wideEars ? 0.118 : 0.110), 0.142, -0.004);
     headGroup.add(ear);
   }
 
   if (!bald) {
+    // Sculpted 1958–1966 layered mid-century wavy side-parted hair silhouette (zero flat bowl-helmet look!)
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.126, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.SphereGeometry(0.129, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.52),
       hairMat
     );
-    hair.scale.set(0.93, 1.04, 0.98);
-    hair.position.set(0, 0.162, -0.012);
-    hair.rotation.x = partedHair ? -0.34 : -0.22;
+    hair.scale.set(0.94, 1.05, 0.99);
+    hair.position.set(0, 0.162, -0.014);
+    hair.rotation.x = partedHair ? -0.34 : -0.25;
     if (partedHair) hair.rotation.z = 0.12;
     headGroup.add(hair);
+    // Subtle asymmetrical side-parted crown volume for natural 1960s documentary hair silhouette (sleek from rear too!)
+    const crownWave = new THREE.Mesh(new THREE.SphereGeometry(0.094, 22, 14), hairMat);
+    crownWave.scale.set(1.06, 0.56, 0.94);
+    crownWave.position.set(partedHair ? 0.018 : -0.016, 0.244, 0.020);
+    crownWave.rotation.z = partedHair ? -0.16 : 0.14;
+    headGroup.add(crownWave);
   } else {
-    // Narrow subtle rear-only hair wrap strictly at back of skull (-Z = 1.5*PI, ZERO black crescent on side profile, I-0069!)
-    const rearHairMat = new THREE.MeshStandardMaterial({ color: 0x453d36, roughness: 0.95, metalness: 0.0 });
+    // Softer, natural tapering rear salt-and-pepper hair fringe strictly along lower occiput (no harsh thick dark stripe!)
+    const rearHairMat = new THREE.MeshStandardMaterial({ color: 0x5d544a, roughness: 0.96, metalness: 0.0 });
     const fringe = new THREE.Mesh(
-      new THREE.SphereGeometry(0.123, 18, 10, Math.PI * 1.18, Math.PI * 0.64, Math.PI * 0.48, Math.PI * 0.24),
+      new THREE.SphereGeometry(0.123, 24, 12, Math.PI * 1.12, Math.PI * 0.76, Math.PI * 0.50, Math.PI * 0.16),
       rearHairMat
     );
     fringe.scale.set(0.92, 1.02, 0.96);
-    fringe.position.set(0, 0.145, -0.006);
+    fringe.position.set(0, 0.145, -0.005);
     headGroup.add(fringe);
   }
 
@@ -457,34 +537,34 @@ export function buildStylizedPerson({
     headGroup.add(bridge);
   }
 
-  // Seamless nested tailored sleeves tucked well inside bust shoulder contour (ZERO outer silhouette step/notch, I-0069!)
+  // Seamless tailored suit sleeves nested smoothly into curved coat shoulders (ZERO exposed puppet ball-joint seam!)
   const sleeveProfile = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.036, 0.0),
-    new THREE.Vector2(0.041, 0.14),
-    new THREE.Vector2(0.047, 0.28),
-    new THREE.Vector2(0.046, 0.35),
-    new THREE.Vector2(0.028, 0.39),
-    new THREE.Vector2(0.0, 0.40),
+    new THREE.Vector2(0.043, 0.16),
+    new THREE.Vector2(0.051, 0.34),
+    new THREE.Vector2(0.056, 0.43),
+    new THREE.Vector2(0.046, 0.475),
+    new THREE.Vector2(0.0, 0.495),
   ];
-  const sleeveGeo = new THREE.LatheGeometry(sleeveProfile, 18);
+  const sleeveGeo = new THREE.LatheGeometry(sleeveProfile, 24);
+  sleeveGeo.translate(0, -0.45, 0);
   const makeArm = (side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(side * 0.168, 0.438, 0.006);
+    // Nested smoothly INSIDE the outer jacket shoulder slope -> continuous one-piece suit silhouette, zero ball crease!
+    pivot.position.set(side * 0.194, 0.428, 0.004);
     const armMesh = new THREE.Mesh(sleeveGeo, coatMat);
-    armMesh.position.set(0, -0.355, 0.028);
-    armMesh.rotation.x = -0.22;
     armMesh.castShadow = true;
     pivot.add(armMesh);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.032, 0.022, 14), shirtMat);
-    cuff.position.set(0, -0.362, 0.095);
-    cuff.rotation.x = -0.22;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.032, 0.022, 16), shirtMat);
+    cuff.position.set(0, -0.454, 0);
     pivot.add(cuff);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.031, 14, 10), skinMat);
-    hand.scale.set(0.76, 1.14, 0.84);
-    hand.position.set(0, -0.388, 0.106);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), skinMat);
+    hand.scale.set(0.68, 1.12, 0.48);
+    hand.position.set(0, -0.484, 0.006);
     pivot.add(hand);
-    pivot.rotation.z = side * -0.04;
+    pivot.rotation.x = -0.14;
+    pivot.rotation.z = side * -0.10;
     torsoPivot.add(pivot);
     return pivot;
   };
@@ -526,17 +606,22 @@ export function buildOakArchiveBox({ woodMat, brassMat, plaqueTex, cardCount = 9
     g.add(label);
   }
 
-  // Row of cream archival index cards inside box
-  const cardMat = new THREE.MeshStandardMaterial({ color: 0xeadfc6, roughness: 0.92 });
-  const tabMat = new THREE.MeshStandardMaterial({ color: 0xc99c5b, roughness: 0.82 });
+  // Row of distinct individual cream archival index cards with subtle shade variation & dark top-edge hairlines
+  const cardShades = [0xeee4cc, 0xe3d7ba, 0xdccca9].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.94 }));
+  const cardTopEdgeMat = new THREE.MeshStandardMaterial({ color: 0x8a795f, roughness: 0.92 });
+  const tabMat = new THREE.MeshStandardMaterial({ color: 0xc49552, roughness: 0.84 });
   for (let i = 0; i < cardCount; i++) {
     const cz = -0.22 + (i / Math.max(1, cardCount - 1)) * 0.44;
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.008), cardMat);
+    const cm = cardShades[i % cardShades.length];
+    const card = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.16, 0.006),
+      [cm, cm, cardTopEdgeMat, cm, cm, cm]
+    );
     card.position.set(0, 0.21, cz);
     card.rotation.x = -0.10;
     card.castShadow = true;
     g.add(card);
-    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.008), tabMat);
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.006), tabMat);
     tab.position.set(-0.12 + (i % 3) * 0.12, 0.295, cz - 0.01);
     g.add(tab);
   }
@@ -754,15 +839,21 @@ export function buildDeskLamp({
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.026, 0.032, 16), stemMat);
   collar.position.set(0, 0.402, 0);
   g.add(collar);
+  const shadeOuterMat = new THREE.MeshStandardMaterial({ color: shadeColor, roughness: 0.30, metalness: 0.20, side: THREE.FrontSide });
   const shadeOuter = new THREE.Mesh(
-    new THREE.ConeGeometry(0.128, 0.115, 32, 1, true),
-    new THREE.MeshStandardMaterial({ color: shadeColor, roughness: 0.28, metalness: 0.22, side: THREE.FrontSide })
+    new THREE.ConeGeometry(0.128, 0.115, 48, 1, true),
+    shadeOuterMat
   );
   shadeOuter.position.set(0, 0.355, 0);
   shadeOuter.castShadow = true;
   g.add(shadeOuter);
+  // Smooth rolled enamel lip rim at bottom of shade (zero low-poly facets!)
+  const shadeLip = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.0045, 10, 48), shadeOuterMat);
+  shadeLip.rotation.x = Math.PI / 2;
+  shadeLip.position.set(0, 0.298, 0);
+  g.add(shadeLip);
   const shadeInner = new THREE.Mesh(
-    new THREE.ConeGeometry(0.123, 0.110, 32, 1, true),
+    new THREE.ConeGeometry(0.123, 0.110, 36, 1, true),
     new THREE.MeshStandardMaterial({
       color: 0xf4e8ce,
       emissive: lit ? 0xffc466 : 0x000000,

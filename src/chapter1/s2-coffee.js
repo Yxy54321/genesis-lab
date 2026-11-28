@@ -8,6 +8,7 @@
  *  - Clicking The New Yorker or Notebook physically opens a crisp 3D double-page spread with smooth camera close-up!
  */
 import * as THREE from 'three';
+import { DampedSpring1D, RotationalBody1D } from '../runtime/physics.js';
 import {
   createWoodTexture,
   createPaperGrainTexture,
@@ -72,7 +73,9 @@ export function createS2CoffeeScene(runtime) {
       'Next question to ask:',
       'Q: What can the Perceptron NOT do?',
     ],
-    bg: '#ebe0c7',
+    bg: '#d9c8a8',
+    ink: '#100d0a',
+    subInk: '#261e16',
     accent: '#4a5c46',
   }));
   const nbOpenTex = track(createDoublePageSpreadTexture({
@@ -177,12 +180,23 @@ export function createS2CoffeeScene(runtime) {
     width: 384,
     height: 256,
   }));
+  const frameShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.62, 0.40),
+    new THREE.MeshBasicMaterial({ color: 0x261a10, transparent: true, opacity: 0.28, depthWrite: false })
+  );
+  frameShadow.position.set(1.06, 1.43, -1.608);
+  root.add(frameShadow);
   const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.36, 0.03), darkWalnutMat);
   frameOuter.position.set(1.04, 1.45, -1.59);
   root.add(frameOuter);
   const frameFace = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.29), new THREE.MeshStandardMaterial({ map: menuTex, roughness: 0.82 }));
   frameFace.position.set(1.04, 1.45, -1.572);
   root.add(frameFace);
+
+  // Cool Washington morning window daylight rim from left window contrasting with warm 2800K bistro pendant!
+  const windowRim = new THREE.PointLight(0xcbe2f8, 2.3, 4.6, 1.35);
+  windowRim.position.set(-1.55, 1.72, -0.55);
+  scene.add(windowRim);
 
   // Overhead warm brass frosted-glass café pendant casting cozy 2800K pool on round bistro table & silver pitcher
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.9, 8), darkWalnutMat);
@@ -197,12 +211,12 @@ export function createS2CoffeeScene(runtime) {
   );
   pendantGlobe.position.set(0, 1.86, 0.02);
   root.add(pendantGlobe);
-  const cafePool = new THREE.PointLight(0xffd28e, 2.6, 3.8, 1.45);
+  const cafePool = new THREE.PointLight(0xffd28e, 1.95, 3.6, 1.5);
   cafePool.position.set(0, 1.78, 0.08);
   scene.add(cafePool);
   // Crisp overhead highlight glint specifically bringing out the polished silver creamer luster
-  const silverGlint = new THREE.PointLight(0xffffff, 1.4, 1.8, 1.6);
-  silverGlint.position.set(-0.28, 1.32, 0.42);
+  const silverGlint = new THREE.PointLight(0xffffff, 1.15, 1.6, 1.65);
+  silverGlint.position.set(-0.24, 1.28, 0.34);
   scene.add(silverGlint);
 
   // Authentic 1958 Washington Café ROUND Walnut Bistro Table + turned pedestal column (breaks rectangular-desk sameness!)
@@ -238,6 +252,9 @@ export function createS2CoffeeScene(runtime) {
     seated: true,
   });
   rosenblatt.position.set(0.02, 0.14, -0.82);
+  // Rest Rosenblatt's tailored forearms forward naturally toward the café table edge
+  rosenblatt.userData.rig.leftArmPivot.rotation.set(-0.46, 0, 0.10);
+  rosenblatt.userData.rig.rightArmPivot.rotation.set(-0.46, 0, -0.10);
   root.add(rosenblatt);
   runtime.registerObject('s2.rosenblatt_figure', rosenblatt, S2_META);
   const rig = rosenblatt.userData.rig;
@@ -303,22 +320,30 @@ export function createS2CoffeeScene(runtime) {
   root.add(cupGroup);
   runtime.registerObject('s2.coffee_cup', cupGroup, S2_META);
 
-  // July 1958 newspaper clipping (slides forward when pushed!)
+  // July 1958 newspaper clipping (6-face clean paper edges, slides forward when pushed!)
+  const paperEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb4, roughness: 0.94 });
+  const clipTopMat = new THREE.MeshStandardMaterial({ map: clipTex, roughness: 0.98, metalness: 0.0 });
   const clipGroup = new THREE.Group();
   clipGroup.position.set(0.18, 0.816, 0.14);
   clipGroup.rotation.y = -0.14;
-  const clipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.008, 0.34), new THREE.MeshStandardMaterial({ map: clipTex, roughness: 0.98, metalness: 0.0 }));
+  const clipMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.003, 0.34),
+    [paperEdgeMat, paperEdgeMat, clipTopMat, paperEdgeMat, paperEdgeMat, paperEdgeMat]
+  );
   clipMesh.castShadow = true;
   clipGroup.add(clipMesh);
   root.add(clipGroup);
   runtime.registerObject('s2.july_clipping', clipGroup, S2_META);
 
-  // Journalist spiral notebook (flips into 3D double-page spread when asked!)
+  // Journalist notebook (realistic notepad thickness, 6-face clean edges, flips into 3D double-page spread when asked!)
   const nbMat = new THREE.MeshStandardMaterial({ map: nbClosedTex, roughness: 0.98, metalness: 0.0 });
   const nbGroup = new THREE.Group();
-  nbGroup.position.set(-0.36, 0.818, 0.22);
+  nbGroup.position.set(-0.36, 0.816, 0.22);
   nbGroup.rotation.y = 0.14;
-  const nbMesh = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.014, 0.22), nbMat);
+  const nbMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.30, 0.007, 0.22),
+    [paperEdgeMat, paperEdgeMat, nbMat, paperEdgeMat, paperEdgeMat, paperEdgeMat]
+  );
   nbMesh.castShadow = true;
   nbGroup.add(nbMesh);
   root.add(nbGroup);
@@ -348,17 +373,43 @@ export function createS2CoffeeScene(runtime) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
-  let beat = 's2.b01';
-  let pose = 'neutral'; // neutral | pitcher | clipping | shrug | reading_ny
-  let pitcherRotTarget = 0;
-  let pitcherLiftTarget = 0.812;
-  let pitcherSpins = 0;
-  let clippingPushed = false;
-  let notebookAsked = false;
-  let newYorkerRead = false;
+  const savedS2 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S2') : null;
+  let beat = savedS2?.beat || 's2.b01';
+  let pose = savedS2?.pose || 'neutral'; // neutral | pitcher | clipping | shrug | reading_ny
+  const pitcherRotBody = new RotationalBody1D({ angle: savedS2?.pitcherAngle || 0, inertia: 0.035, viscousDrag: 0.085, coulombFriction: 0.10 });
+  const pitcherLiftSpring = new DampedSpring1D({ value: 0.812, target: 0.812, stiffness: 120, damping: 16, mass: 0.34 });
+  const clipSpring = new DampedSpring1D({ value: savedS2?.clippingPushed ? -0.14 : 0.14, target: savedS2?.clippingPushed ? -0.14 : 0.14, stiffness: 110, damping: 15, mass: 0.08 });
+  const sloshSpring = new DampedSpring1D({ value: 0, target: 0, stiffness: 90, damping: 8, mass: 0.15 });
+  let pitcherSpins = savedS2?.pitcherSpins || 0;
+  let clippingPushed = Boolean(savedS2?.clippingPushed);
+  let notebookAsked = Boolean(savedS2?.notebookAsked);
+  let newYorkerRead = Boolean(savedS2?.newYorkerRead);
   let zoomedSpread = null; // null | 'notebook' | 'ny'
-  let clipTargetZ = 0.14;
-  let nyTargetPos = new THREE.Vector3(0.48, 0.818, 0.12);
+  let nyTargetPos = new THREE.Vector3(newYorkerRead ? 0.28 : 0.46, newYorkerRead ? 0.84 : 0.818, newYorkerRead ? 0.16 : 0.12);
+
+  function persistS2() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S2', {
+      beat, pose, pitcherSpins, clippingPushed, notebookAsked, newYorkerRead,
+      pitcherAngle: pitcherRotBody.angle,
+    });
+  }
+
+  // Hydrate visual state on revisit!
+  pitcherGroup.rotation.y = pitcherRotBody.angle;
+  clipGroup.position.z = clipSpring.value;
+  if (notebookAsked) {
+    nbMat.map = nbOpenTex;
+    nbMat.needsUpdate = true;
+    nbMesh.scale.set(1.55, 1.0, 1.25);
+    nyGroup.visible = true;
+    nyGroup.position.copy(nyTargetPos);
+  }
+  if (newYorkerRead) {
+    nyMat.map = nySpreadTex;
+    nyMat.needsUpdate = true;
+    nyMesh.scale.set(2.25, 1.0, 1.18);
+  }
 
   const wbEl = document.getElementById('workbench-bar');
 
@@ -411,13 +462,17 @@ export function createS2CoffeeScene(runtime) {
     }
   }
 
-  function spinPitcher() {
+  function spinPitcher(impulse = 0.24) {
     hideHoverTooltip();
     zoomedSpread = null;
     pitcherSpins += 1;
-    pitcherRotTarget += Math.PI * 0.72;
-    pitcherLiftTarget = 0.875;
+    pitcherRotBody.applyAngularImpulse(impulse);
+    if (runtime.isCapture) pitcherRotBody.angle += Math.PI * 0.72;
+    pitcherLiftSpring.target = 0.868;
+    pitcherLiftSpring.impulse(0.45);
+    sloshSpring.impulse(impulse * 3.2);
     pose = 'pitcher';
+    runtime.world?.dispatch('s2.spin_creamer', { angle_rad: pitcherRotBody.angle });
     setCameraView([-0.08, 1.46, 1.54], [-0.10, 0.98, -0.22], 40);
     runtime.audio.play('pitcher_clink');
     if (pitcherSpins > 0 && clippingPushed && beat === 's2.b01') {
@@ -425,17 +480,19 @@ export function createS2CoffeeScene(runtime) {
       runtime.activeBeatId = 's2.b02';
       runtime.emit('signal', { signal: 's2_pitcher_and_clipping_explored' });
     }
+    persistS2();
     updateHud();
-    return { ok: true, pitcherSpins };
+    return { ok: true, pitcherSpins, angle: Number(pitcherRotBody.angle.toFixed(3)) };
   }
 
   function pushClipping() {
     hideHoverTooltip();
     zoomedSpread = null;
     clippingPushed = true;
-    clipTargetZ = -0.14;
-    pitcherLiftTarget = 0.812;
+    clipSpring.target = -0.14;
+    pitcherLiftSpring.target = 0.812;
     pose = 'clipping';
+    runtime.world?.dispatch('s2.push_clipping');
     setCameraView([0.04, 1.48, 1.62], [0.02, 1.00, -0.30], 41);
     runtime.audio.play('paper_slide');
     if (pitcherSpins === 0) pitcherSpins = 1;
@@ -443,17 +500,24 @@ export function createS2CoffeeScene(runtime) {
     runtime.activeBeatId = 's2.b02';
     // NOTE: Strictly keep The New Yorker HIDDEN until askLimits() so timeline matches narration (I-0041)!
     runtime.emit('signal', { signal: 's2_pitcher_and_clipping_explored' });
+    persistS2();
     updateHud();
     return { ok: true };
   }
 
   function askLimits() {
     hideHoverTooltip();
+    if (!clippingPushed) {
+      clippingPushed = true;
+      clipSpring.target = -0.14;
+      runtime.world?.dispatch('s2.push_clipping');
+    }
     notebookAsked = true;
     beat = 's2.b02';
     runtime.activeBeatId = 's2.b02';
     pose = 'shrug'; // Rosenblatt physically spreads both arms open!
-    pitcherLiftTarget = 0.812;
+    pitcherLiftSpring.target = 0.812;
+    runtime.world?.dispatch('s2.ask_limits');
     // Flip spiral notebook open into crisp 3D double-page spread
     nbMat.map = nbOpenTex;
     nbMat.needsUpdate = true;
@@ -469,6 +533,7 @@ export function createS2CoffeeScene(runtime) {
     setCameraView([-0.04, 1.48, 1.64], [0.02, 1.02, -0.26], 42);
     runtime.audio.play('book_page');
     runtime.audio.play('paper_slide');
+    persistS2();
     updateHud();
     return { ok: true };
   }
@@ -483,6 +548,7 @@ export function createS2CoffeeScene(runtime) {
       return { ok: true };
     }
     newYorkerRead = true;
+    runtime.world?.dispatch('s2.open_new_yorker');
     nyGroup.visible = true;
     nyTargetPos.set(0.28, 0.84, 0.16);
     nyGroup.rotation.y = -0.06;
@@ -496,6 +562,7 @@ export function createS2CoffeeScene(runtime) {
     runtime.audio.play('book_page');
     runtime.emit('signal', { signal: 's2_interview_concluded' });
     runtime.shell?.markCompleted('S2');
+    persistS2();
     updateHud();
     return { ok: true };
   }
@@ -523,8 +590,8 @@ export function createS2CoffeeScene(runtime) {
       if (beat === 's2.b02') {
         clippingPushed = true;
         notebookAsked = true;
+        clipSpring.snap(-0.14);
         clipGroup.position.z = -0.14;
-        clipTargetZ = -0.14;
         nyGroup.visible = true;
         nyGroup.position.copy(nyTargetPos);
         pose = 'shrug';
@@ -542,9 +609,31 @@ export function createS2CoffeeScene(runtime) {
       else if (semanticId === 's2.reporter_notebook' || semanticId === 's2.rosenblatt_figure') askLimits();
       else if (semanticId === 's2.new_yorker_issue') readNewYorker();
     },
+    onObjectDrag(semanticId, dx) {
+      if (semanticId === 's2.silver_pitcher') {
+        // Direct 3D manipulation: dragging horizontally spins the sterling silver creamer with real rotational inertia & liquid slosh!
+        pitcherRotBody.applyAngularImpulse(dx * 0.012);
+        sloshSpring.impulse(dx * 0.045);
+        pitcherLiftSpring.target = 0.848;
+        if (pitcherSpins === 0) {
+          pitcherSpins = 1;
+          pose = 'pitcher';
+          runtime.world?.dispatch('s2.spin_creamer', { angle_rad: pitcherRotBody.angle });
+          updateHud();
+        }
+        persistS2();
+      }
+    },
+    onObjectPointerUp(semanticId) {
+      if (semanticId === 's2.silver_pitcher') {
+        pitcherLiftSpring.target = 0.812;
+        runtime.audio.play('pitcher_clink');
+        persistS2();
+      }
+    },
     onObjectHover(semanticId, _hit, ev) {
-      renderer.domElement.style.cursor = semanticId ? 'pointer' : 'default';
-      if (semanticId === 's2.silver_pitcher') updateHoverTooltip('小银奶壶（点击拿起并旋转：头一回见也认得）', ev);
+      renderer.domElement.style.cursor = semanticId === 's2.silver_pitcher' ? 'grab' : (semanticId ? 'pointer' : 'default');
+      if (semanticId === 's2.silver_pitcher') updateHoverTooltip('小银奶壶（点击或左右拖拽旋转：真实惯性与奶液晃动）', ev);
       else if (semanticId === 's2.july_clipping') updateHoverTooltip('1958 年 7 月剪报（点击推给对面的 Rosenblatt）', ev);
       else if (semanticId === 's2.reporter_notebook') updateHoverTooltip('记者笔记本（点击追问：感知机做不到什么？）', ev);
       else if (semanticId === 's2.new_yorker_issue') updateHoverTooltip('1958 年 12 月《纽约客》（点击翻开双页近读）', ev);
@@ -571,18 +660,22 @@ export function createS2CoffeeScene(runtime) {
     },
     update(dt, elapsed) {
       const a = Math.min(1, dt * 5.0);
-      pitcherGroup.rotation.y += (pitcherRotTarget - pitcherGroup.rotation.y) * Math.min(1, dt * 8);
-      pitcherGroup.position.y += (pitcherLiftTarget - pitcherGroup.position.y) * Math.min(1, dt * 6);
-      clipGroup.position.z += (clipTargetZ - clipGroup.position.z) * Math.min(1, dt * 7);
+      pitcherGroup.rotation.y = pitcherRotBody.step(dt);
+      pitcherGroup.position.y = pitcherLiftSpring.step(dt);
+      // Cream liquid tilts dynamically with pitcher angular acceleration (real slosh spring!)
+      const slosh = sloshSpring.step(dt);
+      creamFill.rotation.x = -Math.PI / 2 + Math.max(-0.22, Math.min(0.22, slosh * 0.14));
+      creamFill.rotation.y = Math.max(-0.22, Math.min(0.22, pitcherRotBody.velocity * 0.03));
+      clipGroup.position.z = clipSpring.step(dt);
       if (nyGroup.visible) nyGroup.position.lerp(nyTargetPos, Math.min(1, dt * 6));
 
-      // Live articulated Rosenblatt gestures!
+      // Live articulated Rosenblatt gestures (outward open-arm shrug sign fixed from r0021 blind playtest!)
       const tTorsoX = pose === 'pitcher' ? 0.18 : pose === 'clipping' ? 0.14 : pose === 'shrug' ? -0.05 : 0.03;
       const tHeadY = pose === 'shrug' ? Math.sin(elapsed * 3.2) * 0.18 : pose === 'pitcher' ? 0.16 : 0;
-      const tLeftZ = pose === 'shrug' ? 0.88 : pose === 'clipping' ? 0.25 : 0.12;
-      const tLeftX = pose === 'shrug' ? -0.62 : -0.15;
-      const tRightZ = pose === 'shrug' ? -0.88 : pose === 'pitcher' ? -0.45 : pose === 'clipping' ? -0.38 : -0.12;
-      const tRightX = pose === 'shrug' ? -0.62 : pose === 'pitcher' ? -0.92 : pose === 'clipping' ? -0.68 : -0.15;
+      const tLeftZ = pose === 'shrug' ? -0.78 : pose === 'clipping' ? -0.18 : -0.08;
+      const tLeftX = pose === 'shrug' ? -0.58 : -0.15;
+      const tRightZ = pose === 'shrug' ? 0.78 : pose === 'pitcher' ? 0.36 : pose === 'clipping' ? 0.28 : 0.08;
+      const tRightX = pose === 'shrug' ? -0.58 : pose === 'pitcher' ? -0.92 : pose === 'clipping' ? -0.68 : -0.15;
 
       rig.torsoPivot.rotation.x += (tTorsoX - rig.torsoPivot.rotation.x) * a;
       rig.headGroup.rotation.y += (tHeadY - rig.headGroup.rotation.y) * a;
@@ -601,9 +694,19 @@ export function createS2CoffeeScene(runtime) {
       camera.lookAt(camLook);
     },
     getState() {
-      return { beat, pose, pitcherSpins, clippingPushed, notebookAsked, newYorkerRead };
+      return {
+        beat,
+        pose,
+        pitcherSpins,
+        pitcherAngle: Number(pitcherRotBody.angle.toFixed(4)),
+        pitcherAngularVel: Number(pitcherRotBody.velocity.toFixed(4)),
+        clippingPushed,
+        notebookAsked,
+        newYorkerRead,
+      };
     },
     dispose() {
+      persistS2();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();

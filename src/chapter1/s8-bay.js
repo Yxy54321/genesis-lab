@@ -8,6 +8,7 @@
  *    and verbatim book quote Q-017 ("As he drowned in the bay, the boat kept going.", p28).
  */
 import * as THREE from 'three';
+import { evaluateBuoyancyPose } from '../runtime/physics.js';
 import {
   createSkyGradientTexture,
   createWoodTexture,
@@ -43,11 +44,13 @@ export function createS8BayScene(runtime) {
   const root = new THREE.Group();
   scene.add(root);
 
-  // Quiet shimmering Chesapeake Bay water plane (ZERO sharp shimmer rectangles or shadow frustum lines, I-0058!)
+  // Quiet shimmering Chesapeake Bay water plane with crisp micro-wavelet bump normal & soft Fresnel sheen!
   const waterMat = new THREE.MeshStandardMaterial({
     map: waterTex,
-    roughness: 0.42,
-    metalness: 0.10,
+    bumpMap: waterTex,
+    bumpScale: 0.038,
+    roughness: 0.30,
+    metalness: 0.16,
   });
   const bayWater = new THREE.Mesh(new THREE.PlaneGeometry(180, 140), waterMat);
   bayWater.rotation.x = -Math.PI / 2;
@@ -56,20 +59,37 @@ export function createS8BayScene(runtime) {
   root.add(bayWater);
   runtime.registerObject('s8.bay_water', bayWater, S8_META);
 
-  // Distant layered Maryland far-shore softly enveloped in summer haze (dissolves cleanly into FogExp2)
+  // Gently feathered distant Maryland far-shore treeline dissolving organically into Chesapeake summer haze (zero hard box/trapezoid edge!)
+  const shoreC = document.createElement('canvas');
+  shoreC.width = 1024;
+  shoreC.height = 128;
+  const sCtx = shoreC.getContext('2d');
+  sCtx.clearRect(0, 0, 1024, 128);
+  const sg = sCtx.createLinearGradient(0, 32, 0, 124);
+  sg.addColorStop(0.0, 'rgba(136, 158, 156, 0.0)');
+  sg.addColorStop(0.35, 'rgba(132, 154, 152, 0.42)');
+  sg.addColorStop(0.85, 'rgba(124, 146, 146, 0.56)');
+  sg.addColorStop(1.0, 'rgba(124, 146, 146, 0.0)');
+  sCtx.fillStyle = sg;
+  sCtx.beginPath();
+  sCtx.moveTo(0, 126);
+  for (let x = 0; x <= 1024; x += 16) {
+    const t = x / 1024;
+    const edgeFade = Math.sin(t * Math.PI);
+    const ridge = 18 + Math.sin(t * 17) * 9 + Math.cos(t * 31) * 5 + Math.sin(t * 7) * 12;
+    const y = 114 - ridge * edgeFade;
+    sCtx.lineTo(x, y);
+  }
+  sCtx.lineTo(1024, 126);
+  sCtx.closePath();
+  sCtx.fill();
+  const farShoreTex = track(new THREE.CanvasTexture(shoreC));
   const farShore = new THREE.Mesh(
-    new THREE.BoxGeometry(110, 1.15, 2.5),
-    new THREE.MeshStandardMaterial({ color: 0x899b96, roughness: 0.96 })
+    new THREE.PlaneGeometry(116, 4.2),
+    new THREE.MeshBasicMaterial({ map: farShoreTex, transparent: true, depthWrite: false, fog: true })
   );
-  farShore.position.set(0, 0.42, -58);
+  farShore.position.set(0, 1.35, -56);
   root.add(farShore);
-  const headland = new THREE.Mesh(
-    new THREE.CylinderGeometry(8.5, 12.5, 1.2, 24),
-    new THREE.MeshStandardMaterial({ color: 0x91a39e, roughness: 0.96 })
-  );
-  headland.scale.set(1.9, 0.55, 0.45);
-  headland.position.set(18.0, 0.36, -54);
-  root.add(headland);
 
   // Foreground weathered wooden shore pilings with wet waterline rings, iron bands & coiled hemp rope (s8.shore_piling)
   const pilingGroup = new THREE.Group();
@@ -91,6 +111,18 @@ export function createS8BayScene(runtime) {
   rctx.fillRect(0, 0, 128, 128);
   const softRipTex = track(new THREE.CanvasTexture(ripC));
   const rippleMat = new THREE.MeshBasicMaterial({ map: softRipTex, transparent: true, depthWrite: false });
+  // Soft feathered elliptical underwater wood reflections mounted directly on root (keeps shore_piling bbox crisp & zero hard edges!)
+  const postReflC = document.createElement('canvas');
+  postReflC.width = 128; postReflC.height = 128;
+  const prCtx = postReflC.getContext('2d');
+  const prg = prCtx.createRadialGradient(64, 34, 6, 64, 64, 60);
+  prg.addColorStop(0.0, 'rgba(26, 38, 44, 0.44)');
+  prg.addColorStop(0.55, 'rgba(26, 40, 48, 0.16)');
+  prg.addColorStop(1.0, 'rgba(26, 40, 48, 0.0)');
+  prCtx.fillStyle = prg;
+  prCtx.fillRect(0, 0, 128, 128);
+  const postReflTex = track(new THREE.CanvasTexture(postReflC));
+  const postReflMat = new THREE.MeshBasicMaterial({ map: postReflTex, transparent: true, depthWrite: false });
   for (const [px, py, pz, h] of [[0, 0.82, 0, 1.15], [0.44, 0.72, -0.35, 0.92], [-0.46, 0.64, -0.62, 0.78]]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, h, 18), woodMat);
     post.position.set(px, py, pz);
@@ -98,10 +130,14 @@ export function createS8BayScene(runtime) {
     const tideBand = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.164, 0.34, 18), wetWoodMat);
     tideBand.position.set(px, 0.26, pz);
     pilingGroup.add(tideBand);
-    const ripple = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), rippleMat);
+    const ripple = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.76), rippleMat);
     ripple.rotation.x = -Math.PI / 2;
     ripple.position.set(px, 0.022, pz);
     pilingGroup.add(ripple);
+    const postRefl = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 1.10), postReflMat);
+    postRefl.rotation.x = -Math.PI / 2;
+    postRefl.position.set(-2.95 + px, 0.018, 0.8 + pz + 0.42);
+    root.add(postRefl);
     const ironRing = new THREE.Mesh(new THREE.TorusGeometry(0.142, 0.012, 8, 18), ironMat);
     ironRing.rotation.x = Math.PI / 2;
     ironRing.position.set(px, py + h / 2 - 0.08, pz);
@@ -160,20 +196,20 @@ export function createS8BayScene(runtime) {
   reflC.width = 128; reflC.height = 128;
   const rfctx = reflC.getContext('2d');
   const rfg = rfctx.createLinearGradient(0, 0, 0, 128);
-  rfg.addColorStop(0.0, 'rgba(235, 230, 216, 0.34)');
-  rfg.addColorStop(0.55, 'rgba(220, 226, 224, 0.12)');
+  rfg.addColorStop(0.0, 'rgba(244, 238, 224, 0.56)');
+  rfg.addColorStop(0.48, 'rgba(232, 234, 226, 0.26)');
   rfg.addColorStop(1.0, 'rgba(200, 214, 218, 0.0)');
   rfctx.fillStyle = rfg;
   rfctx.beginPath();
-  rfctx.moveTo(22, 0); rfctx.lineTo(106, 0); rfctx.lineTo(74, 122); rfctx.lineTo(54, 122); rfctx.closePath();
+  rfctx.moveTo(16, 0); rfctx.lineTo(112, 0); rfctx.lineTo(78, 126); rfctx.lineTo(50, 126); rfctx.closePath();
   rfctx.fill();
   const sailReflTex = track(new THREE.CanvasTexture(reflC));
   const sailRefl = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.85, 2.2),
+    new THREE.PlaneGeometry(2.15, 3.6),
     new THREE.MeshBasicMaterial({ map: sailReflTex, transparent: true, depthWrite: false })
   );
   sailRefl.rotation.x = -Math.PI / 2;
-  sailRefl.position.set(0, -0.11, 1.15);
+  sailRefl.position.set(0, -0.11, 1.85);
   boatGroup.add(sailRefl);
   root.add(boatGroup);
   runtime.registerObject('s8.distant_sailboat', boatGroup, S8_META);
@@ -252,9 +288,16 @@ export function createS8BayScene(runtime) {
       tributeElapsed += dt;
       waterTex.offset.x = (elapsed * 0.012) % 1;
       waterTex.offset.y = (elapsed * 0.006) % 1;
-      // Distant sailboat drifts slowly across the horizon
+      // Distant sailboat drifts slowly across the horizon with calm coastal hydrostatic buoyancy (C5/C6 non-interactive!)
       boatGroup.position.x = -2.4 + Math.min(8.5, tributeElapsed * 0.18);
-      boatGroup.rotation.z = Math.sin(elapsed * 0.7) * 0.025;
+      if (!runtime.isCapture) {
+        const buoy = evaluateBuoyancyPose(elapsed, { baseY: 0.15, heaveAmp: 0.022, rollAmp: 0.026, pitchAmp: 0.012 });
+        boatGroup.position.y = buoy.y;
+        boatGroup.rotation.z = buoy.roll;
+        boatGroup.rotation.x = buoy.pitch;
+      } else {
+        boatGroup.rotation.z = Math.sin(elapsed * 0.7) * 0.025;
+      }
       camera.lookAt(0.4 + lookOffsetX, 1.15, -18.0);
       if (!tributeReady && tributeElapsed >= 3.0) {
         tributeReady = true;

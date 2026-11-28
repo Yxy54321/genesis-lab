@@ -1214,29 +1214,29 @@ export function createIbm704ConsoleTexture(opts = {}) {
   return createIbmConsolePanelTexture(opts);
 }
 
-export function createWaterTexture({ base = '#4a6e82', crest = '#a6c2ce', seed = 1971 } = {}) {
+export function createWaterTexture({ base = '#466f84', crest = '#c4dde8', seed = 1971 } = {}) {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = 1024;
+  c.height = 1024;
   const ctx = c.getContext('2d');
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, 1024, 1024);
   const rand = seeded(seed);
 
-  // Broad soft watercolor depth patches (seamless X/Y wrap, zero horizontal banding!)
-  for (let i = 0; i < 65; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const r = 36 + rand() * 78;
-    const light = rand() > 0.45;
-    for (const ox of [-512, 0, 512]) {
-      for (const oy of [-512, 0, 512]) {
+  // Subtle broad bay depth variations (seamless X/Y wrap, zero horizontal banding!)
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * 1024;
+    const y = rand() * 1024;
+    const r = 48 + rand() * 110;
+    const light = rand() > 0.46;
+    for (const ox of [-1024, 0, 1024]) {
+      for (const oy of [-1024, 0, 1024]) {
         const px = x + ox;
         const py = y + oy;
-        if (px + r < 0 || px - r > 512 || py + r < 0 || py - r > 512) continue;
+        if (px + r < 0 || px - r > 1024 || py + r < 0 || py - r > 1024) continue;
         const g = ctx.createRadialGradient(px, py, 2, px, py, r);
-        g.addColorStop(0, light ? 'rgba(138, 174, 190, 0.14)' : 'rgba(34, 58, 72, 0.15)');
-        g.addColorStop(1, 'rgba(74, 110, 130, 0)');
+        g.addColorStop(0, light ? 'rgba(130, 170, 188, 0.11)' : 'rgba(28, 52, 66, 0.12)');
+        g.addColorStop(1, 'rgba(70, 111, 132, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -1245,20 +1245,20 @@ export function createWaterTexture({ base = '#4a6e82', crest = '#a6c2ce', seed =
     }
   }
 
-  // Organic multi-scale Chesapeake summer bay wavelets (isotropic angles, zero repeating bars)
-  for (let i = 0; i < 540; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const rx = 10 + rand() * 34;
-    const ry = 1.6 + rand() * 3.8;
-    const ang = (rand() - 0.5) * 0.48;
-    const isCrest = rand() > 0.42;
-    ctx.fillStyle = isCrest ? 'rgba(186, 212, 224, 0.18)' : 'rgba(32, 56, 70, 0.22)';
-    for (const ox of [-512, 0, 512]) {
-      for (const oy of [-512, 0, 512]) {
+  // Fine multi-frequency summer bay wavelets (high-detail isotropic ripples — eliminates wide blurred stripes!)
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * 1024;
+    const y = rand() * 1024;
+    const rx = 5 + rand() * 16;
+    const ry = 0.8 + rand() * 2.1;
+    const ang = (rand() - 0.5) * 0.42;
+    const isCrest = rand() > 0.46;
+    ctx.fillStyle = isCrest ? 'rgba(196, 222, 234, 0.18)' : 'rgba(24, 48, 62, 0.22)';
+    for (const ox of [-1024, 0, 1024]) {
+      for (const oy of [-1024, 0, 1024]) {
         const px = x + ox;
         const py = y + oy;
-        if (px + rx < 0 || px - rx > 512 || py + ry + 10 < 0 || py - ry - 10 > 512) continue;
+        if (px + rx < 0 || px - rx > 1024 || py + ry + 6 < 0 || py - ry - 6 > 1024) continue;
         ctx.beginPath();
         ctx.ellipse(px, py, rx, ry, ang, 0, Math.PI * 2);
         ctx.fill();
@@ -1266,18 +1266,18 @@ export function createWaterTexture({ base = '#4a6e82', crest = '#a6c2ce', seed =
     }
   }
 
-  // Subtle sunlit micro-sparkles scattered randomly across calm summer bay surface
+  // Crisp sunlit micro-shimmer facets scattered organically across calm Chesapeake water
   ctx.fillStyle = crest;
-  ctx.globalAlpha = 0.22;
-  for (let i = 0; i < 160; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const rx = 3 + rand() * 9;
-    const ry = 0.8 + rand() * 1.4;
+  ctx.globalAlpha = 0.30;
+  for (let i = 0; i < 680; i++) {
+    const x = rand() * 1024;
+    const y = rand() * 1024;
+    const rx = 2 + rand() * 6.5;
+    const ry = 0.5 + rand() * 1.1;
     ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.35, 0, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.32, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-  return makeTex(c, { repeatX: 7, repeatY: 5 });
+  return makeTex(c, { repeatX: 14, repeatY: 11 });
 }

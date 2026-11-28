@@ -9,6 +9,8 @@
  *  - Cross-chapter export payload (xor_card -> Chapter 2 PROMISE)
  */
 
+import { ART_STYLES } from './art-styles.js';
+
 export const CHAPTER1_SCENES = [
   { id: 'S0', year: '2012→1958', place: '档案引子', title: '冷开场：四千四百万美元与起点', branch: false, provenance: 'book (p20)', notes: '以五十余年后 Hinton 团队的拍卖引出 1958 年夏天华盛顿机房的起点。' },
   { id: 'S1', year: '1958-07-07', place: '华盛顿 · 美国气象局', title: 'IBM 704 模拟与次日头条', branch: false, provenance: 'book (p19–21); research (IBM 704 机房)', notes: '海军借用 200 万美元 IBM 704 运行感知机软件模拟，喂入约 50 张左右白卡后几乎全对；次日《纽约时报》与俄克拉荷马报纸标题剧烈膨胀（绝无 Mark I 光电相机）。' },
@@ -28,6 +30,7 @@ export class ChapterShell {
     this.completed = new Set();
     this.sceneProgress = {};
     this.openDrawer = null; // null | 'archive' | 'provenance' | 'settings'
+    this.provenanceTab = 'sources'; // 'sources' | 'world'
     this.settings = {
       muted: false,
       largeText: false,
@@ -58,6 +61,7 @@ export class ChapterShell {
     this.completed.add(sceneId);
     this.sceneProgress[sceneId] = { completed: true, ...payload };
     if (sceneId === 'S9') this.xorCardCarried = true;
+    this.runtime.world?.setCardsFiledCount(this.completed.size);
     this.runtime.emit('scene_completed', { scene: sceneId, ...payload });
     this.renderTopBar();
     this._persistExport();
@@ -79,6 +83,7 @@ export class ChapterShell {
       xor_card_carried: this.xorCardCarried,
       nextChapter: { id: 'chapter2-promise', title: 'PROMISE', epigraph: 'old ideas are new' },
       sceneProgress: { ...this.sceneProgress },
+      world_snapshot: this.runtime.world ? this.runtime.world.exportSnapshot() : null,
     };
   }
 
@@ -135,11 +140,13 @@ export class ChapterShell {
     const nextId = this.getNextSceneId(cur);
     const done = this.completed.has(cur);
     const nextMeta = nextId ? this.getSceneMeta(nextId) : null;
+    const styleMeta = this.runtime.artStyles?.getStyleMeta?.() || ART_STYLES[0];
     const nextHtml = nextId
       ? `<button type="button" data-shell="next" class="shell-btn ${done ? 'shell-next-ready' : ''}">${done ? `[Enter] 前往 ${nextId} · ${nextMeta.year} →` : `跳过至 ${nextId} →`}</button>`
       : '';
     this.topNavEl.innerHTML = `
       ${nextHtml}
+      <button type="button" data-shell="styles" class="shell-btn" title="切换 3D 美术风格（快捷键 G 快速轮换）">[G] 画风：${styleMeta.name}</button>
       <button type="button" data-shell="archive" class="shell-btn">[Tab] 卡片匣 (${this.completed.size}/10)</button>
       <button type="button" data-shell="provenance" class="shell-btn">[I] 出处</button>
       <button type="button" data-shell="settings" class="shell-btn">[O] 设置</button>
@@ -180,21 +187,94 @@ export class ChapterShell {
         </div>
       `;
     } else if (this.openDrawer === 'provenance') {
+      const snap = this.runtime.world ? this.runtime.world.exportSnapshot() : null;
+      const sceneEnts = this.runtime.world ? this.runtime.world.getSceneEntities(cur) : [];
+      const tabBtns = `
+        <div class="prov-tabs">
+          <button type="button" class="wb-btn ${this.provenanceTab === 'sources' ? 'wb-primary' : ''}" data-prov-tab="sources">L2 史料出处</button>
+          <button type="button" class="wb-btn ${this.provenanceTab === 'world' ? 'wb-primary' : ''}" data-prov-tab="world">世界状态与物理因果 (CWM)</button>
+        </div>
+      `;
+      let bodyHtml = '';
+      if (this.provenanceTab === 'world' && snap) {
+        const formatVal = (v) => {
+          if (v === null || v === undefined) return '—';
+          if (typeof v === 'object') {
+            if (Array.isArray(v)) return `[${v.length} items]`;
+            return Object.entries(v).map(([kk, vv]) => `${kk}=${vv}`).join(', ');
+          }
+          return String(v);
+        };
+        const rows = sceneEnts.map((ent) => {
+          const ph = ent.physics || {};
+          const kvChips = Object.entries(ent.state || {})
+            .filter(([, v]) => v !== null && (!Array.isArray(v) || v.length <= 6))
+            .slice(0, 5)
+            .map(([k, v]) => `<span class="cwm-kv">${k}: ${formatVal(v)}</span>`)
+            .join('');
+          return `<div class="cwm-row"><div><strong>${ent.id}</strong> <code>[${ent.location}]</code> · 质量 ${ph.mass_kg ?? '-'}kg / 摩擦 ${ph.friction ?? '-'} / 弹性 ${ph.restitution ?? '-'}</div><div>${kvChips}</div></div>`;
+        }).join('');
+        const hist = snap.recent_history.slice(-6).map((h) => `<li>#${h.step} <code>${h.action}</code> → ${h.changed_entities.join(', ')}</li>`).join('') || '<li>尚未触发状态迁移</li>';
+        bodyHtml = `
+          ${tabBtns}
+          <p class="mono">全局跨幕不变量：<strong>${snap.invariants.ok ? `PASS (${snap.invariants.checked_count}/${snap.invariants.checked_count})` : `FAIL: ${snap.invariants.violations.join('; ')}`}</strong> · 实体 ${snap.entity_count} · 因果迁跃 ${snap.causal_transitions} 次 · 拦截违约 ${snap.blocked_attempts} 次</p>
+          <div class="cwm-list">${rows || '<p>本幕无持久化实体</p>'}</div>
+          <p><strong>近期因果链（Precondition → Effect）：</strong></p>
+          <ul class="mono cwm-hist">${hist}</ul>
+        `;
+      } else {
+        bodyHtml = `
+          ${tabBtns}
+          <p><strong>场景标题：</strong>${curMeta.title}</p>
+          <p><strong>出处分级：</strong><code>${curMeta.provenance}</code></p>
+          <p><strong>考据与改编边界说明：</strong>${curMeta.notes}</p>
+          <p class="mono">依据原书：Cade Metz, <em>Genius Makers</em>, Chapter 1: GENESIS (pp. 18–28) & Chapter 2 bridge (pp. 29, 37)。</p>
+        `;
+      }
       this.drawerHostEl.innerHTML = `
-        <div class="archival-modal" role="dialog" aria-label="L2 史料与改编出处">
+        <div class="archival-modal" role="dialog" aria-label="L2 史料出处与世界因果状态">
           <div class="modal-head">
-            <span>L2 档案出处 · ${curMeta.id}（${curMeta.year} · ${curMeta.place}）</span>
+            <span>L2 档案出处与世界模型 · ${curMeta.id}（${curMeta.year} · ${curMeta.place}）</span>
+            <button type="button" class="modal-close" data-shell="close">关闭 [Esc]</button>
+          </div>
+          <div class="prov-body">${bodyHtml}</div>
+        </div>
+      `;
+    } else if (this.openDrawer === 'styles') {
+      const curStyle = this.runtime.artStyles?.styleId || 'illustration';
+      const swatches = {
+        illustration: ['#f1e5ca', '#c97e38', '#4f6d7a', '#231b15'],
+        watercolor: ['#f8f2e4', '#d8a26e', '#6f96ab', '#3e3834'],
+        risograph: ['#f4ecda', '#d6452c', '#e0a42b', '#195374'],
+        kodachrome: ['#e6d9bf', '#9e6d3d', '#5c7280', '#2b241d'],
+      };
+      const cards = ART_STYLES.map((s) => {
+        const active = s.id === curStyle;
+        const sw = (swatches[s.id] || []).map((c) => `<span style="background:${c}"></span>`).join('');
+        return `
+          <button type="button" class="style-card ${active ? 'active' : ''}" data-art-style="${s.id}">
+            <div class="style-card-head">
+              <span>${s.name}${active ? ' ✓' : ''}</span>
+              <span class="style-swatch">${sw}</span>
+            </div>
+            <div class="style-card-desc"><strong>${s.fullName}</strong><br/>${s.desc}</div>
+          </button>
+        `;
+      }).join('');
+      this.drawerHostEl.innerHTML = `
+        <div class="archival-modal archive-modal" role="dialog" aria-label="3D 实时美术风格切换">
+          <div class="modal-head">
+            <span>3D 实时美术风格画廊 · 点击任意画风即时重绘当前场景</span>
             <button type="button" class="modal-close" data-shell="close">关闭 [Esc]</button>
           </div>
           <div class="prov-body">
-            <p><strong>场景标题：</strong>${curMeta.title}</p>
-            <p><strong>出处分级：</strong><code>${curMeta.provenance}</code></p>
-            <p><strong>考据与改编边界说明：</strong>${curMeta.notes}</p>
-            <p class="mono">依据原书：Cade Metz, <em>Genius Makers</em>, Chapter 1: GENESIS (pp. 18–28) & Chapter 2 bridge (pp. 29, 37)。</p>
+            <div class="style-gallery-grid">${cards}</div>
+            <div class="style-hint mono">提示：关闭抽屉后按键盘 <strong>[G]</strong> 可在 3D 实景中一键轮换全部 4 种画风，实时对比笔触、勾线与纸张肌理；所有物理交互与世界模型状态 100% 保持连续。</div>
           </div>
         </div>
       `;
     } else if (this.openDrawer === 'settings') {
+      const styleMeta = this.runtime.artStyles?.getStyleMeta?.() || ART_STYLES[0];
       this.drawerHostEl.innerHTML = `
         <div class="archival-modal" role="dialog" aria-label="体验与无障碍设置">
           <div class="modal-head">
@@ -202,6 +282,7 @@ export class ChapterShell {
             <button type="button" class="modal-close" data-shell="close">关闭 [Esc]</button>
           </div>
           <div class="prov-body settings-grid">
+            <button type="button" class="wb-btn wb-primary" data-shell="styles">3D 美术风格 [G]：当前「${styleMeta.name}」（点击展开画风画廊）</button>
             <button type="button" class="wb-btn" data-setting="mute">声音开关 [M]：${this.settings.muted ? '已静音（仍保留字幕提示）' : '开启（机电合成声效）'}</button>
             <button type="button" class="wb-btn" data-setting="largeText">高对比大字字幕：${this.settings.largeText ? '已开启' : '标准字号'}</button>
             <button type="button" class="wb-btn" data-setting="reducedMotion">减少镜头动态：${this.settings.reducedMotion ? '已开启（即时切镜）' : '柔和过渡'}</button>
@@ -218,10 +299,22 @@ export class ChapterShell {
         this.gotoScene(gotoBtn.getAttribute('data-goto'));
         return;
       }
+      const tabBtn = e.target.closest('[data-prov-tab]');
+      if (tabBtn) {
+        this.provenanceTab = tabBtn.getAttribute('data-prov-tab') || 'sources';
+        this.renderDrawer();
+        return;
+      }
+      const styleBtn = e.target.closest('[data-art-style]');
+      if (styleBtn) {
+        this.runtime.setArtStyle?.(styleBtn.getAttribute('data-art-style'));
+        return;
+      }
       const shBtn = e.target.closest('[data-shell]');
       if (shBtn) {
         const act = shBtn.getAttribute('data-shell');
         if (act === 'next') this.goNextScene();
+        else if (act === 'styles') this.toggleDrawer('styles');
         else if (act === 'archive') this.toggleDrawer('archive');
         else if (act === 'provenance') this.toggleDrawer('provenance');
         else if (act === 'settings') this.toggleDrawer('settings');
@@ -253,6 +346,8 @@ export class ChapterShell {
         this.toggleDrawer('settings');
       } else if (e.key === 'i' || e.key === 'I') {
         this.toggleDrawer('provenance');
+      } else if (e.key === 'g' || e.key === 'G') {
+        this.runtime.cycleArtStyle?.();
       } else if (e.key === 'm' || e.key === 'M') {
         this.settings.muted = !this.settings.muted;
         this.runtime.audio.setMuted(this.settings.muted);

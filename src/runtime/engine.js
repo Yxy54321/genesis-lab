@@ -6,6 +6,8 @@
  */
 import * as THREE from 'three';
 import { MechanicalAudioBus } from './audio.js';
+import { ChapterWorldModel } from './world-model.js';
+import { ArtStylePipeline, ART_STYLE_IDS } from './art-styles.js';
 
 export function createSeededRandom(seed = 19580707) {
   let s = seed >>> 0;
@@ -54,7 +56,12 @@ export class ExperienceRuntime {
     this.activeSceneId = null;
     this.activeBeatId = null;
     this.audio = new MechanicalAudioBus(this);
+    this.world = new ChapterWorldModel({ seed: this.seed });
+    this.artStyles = new ArtStylePipeline(this.renderer, this._resolveInitialStyle());
     this.shell = null;
+    this._hoveredId = null;
+    this._hoverRestore = [];
+    this._dragState = null;
 
     const gl = this.renderer.getContext();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
@@ -75,6 +82,46 @@ export class ExperienceRuntime {
     requestAnimationFrame(this._loop);
   }
 
+  _resolveInitialStyle() {
+    const paramStyle = this.params.get('style');
+    if (paramStyle && ART_STYLE_IDS.includes(paramStyle)) return paramStyle;
+    if (this.isCapture || this.isTest) return 'kodachrome';
+    try {
+      const saved = window.localStorage?.getItem('gm_ch1_art_style');
+      if (saved && ART_STYLE_IDS.includes(saved)) return saved;
+    } catch {}
+    return 'illustration';
+  }
+
+  setArtStyle(styleId, { persist = true } = {}) {
+    if (!ART_STYLE_IDS.includes(styleId)) return false;
+    this._clearHoverAffordance();
+    this.artStyles.setStyle(styleId, this.scene);
+    if (persist && !this.isCapture && !this.isTest) {
+      try {
+        window.localStorage?.setItem('gm_ch1_art_style', styleId);
+      } catch {}
+    }
+    this.emit('art_style_change', { style: styleId });
+    this.shell?.renderTopBar?.();
+    if (this.shell?.openDrawer === 'styles' || this.shell?.openDrawer === 'settings') {
+      this.shell.renderDrawer();
+    }
+    this.renderFrame();
+    return true;
+  }
+
+  cycleArtStyle() {
+    const idx = ART_STYLE_IDS.indexOf(this.artStyles.styleId);
+    const next = ART_STYLE_IDS[(idx + 1) % ART_STYLE_IDS.length];
+    this.setArtStyle(next);
+    return next;
+  }
+
+  renderFrame() {
+    this.artStyles.render(this.scene, this.camera, this.elapsed);
+  }
+
   emit(type, detail = {}) {
     const ev = { t: Number(this.elapsed.toFixed(3)), ts: Date.now(), scene: this.activeSceneId, beat: this.activeBeatId, type, ...detail };
     this.events.push(ev);
@@ -82,13 +129,65 @@ export class ExperienceRuntime {
   }
 
   registerObject(id, group, meta = {}) {
+    const worldEnt = this.world?.getEntity(id);
+    const enrichedMeta = worldEnt?.physics ? { ...meta, physics: worldEnt.physics } : meta;
     group.userData.semanticId = id;
-    group.userData.meta = meta;
-    this.objects.set(id, { id, group, meta });
+    group.userData.meta = enrichedMeta;
+    this.objects.set(id, { id, group, meta: enrichedMeta });
     return group;
   }
 
+  _clearHoverAffordance() {
+    for (const item of this._hoverRestore) {
+      if (item.mat && item.mat.emissive) {
+        item.mat.userData._hoverActive = false;
+        item.mat.emissive.copy(item.origEmissive);
+        item.mat.emissiveIntensity = item.origIntensity;
+      }
+    }
+    this._hoverRestore = [];
+    this._hoveredId = null;
+  }
+
+  _applyHoverAffordance(semanticId) {
+    if (this.isCapture) return;
+    if (semanticId === this._hoveredId) return;
+    this._clearHoverAffordance();
+    if (!semanticId) return;
+    // Strictly keep S8 memorial bay non-interactive/non-highlighted (Constitution C5/C6)
+    if (semanticId.startsWith('s8.')) return;
+    const entry = this.objects.get(semanticId);
+    if (!entry) return;
+    this._hoveredId = semanticId;
+    const seen = new Set();
+    entry.group.traverse((child) => {
+      if (!child.isMesh || !child.material || child.userData?._artStyleOverlay) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (!m || seen.has(m) || !m.emissive || (m.transparent && m.opacity === 0)) continue;
+        seen.add(m);
+        this._hoverRestore.push({
+          mat: m,
+          origEmissive: m.emissive.clone(),
+          origIntensity: m.emissiveIntensity ?? 1,
+        });
+        m.userData._hoverActive = true;
+        // Ultra-subtle warm antique-brass interactive affordance sheen preserving dark Bakelite contrast
+        const isMetallic = (m.metalness ?? m.userData?._origMetalness ?? 0) >= 0.45;
+        if (m.emissive.r === 0 && m.emissive.g === 0 && m.emissive.b === 0) {
+          m.emissive.setHex(isMetallic ? 0x4a3816 : 0x261d0d);
+          m.emissiveIntensity = isMetallic ? 0.28 : 0.14;
+        } else {
+          m.emissiveIntensity = Math.min(1.12, (m.emissiveIntensity ?? 1) + 0.10);
+        }
+      }
+    });
+  }
+
   clearScene() {
+    this._clearHoverAffordance();
+    this._dragState = null;
+    this.artStyles?.restoreScene();
     if (this.activeScene && typeof this.activeScene.dispose === 'function') {
       this.activeScene.dispose();
     }
@@ -110,15 +209,16 @@ export class ExperienceRuntime {
     } else {
       this.activeBeatId = this.activeScene.initialBeat || `${sceneId}.b01`;
     }
+    this.artStyles.applyToScene(this.scene);
     this.emit('scene_enter', { scene: sceneId, beat: this.activeBeatId });
     this.shell?.onSceneChange?.();
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
   }
 
   doAction(action) {
     if (this.activeScene && typeof this.activeScene.doAction === 'function') {
       const res = this.activeScene.doAction(action);
-      this.renderer.render(this.scene, this.camera);
+      this.renderFrame();
       return res;
     }
     return { ok: false, reason: 'no_handler' };
@@ -205,17 +305,55 @@ export class ExperienceRuntime {
       const tip = document.getElementById('hover-tooltip');
       if (tip) tip.style.display = 'none';
       const res = raycastTarget(e.clientX, e.clientY);
-      if (res && this.activeScene && typeof this.activeScene.onObjectClick === 'function') {
-        this.activeScene.onObjectClick(res.semanticId, res.hit, e);
+      this._dragState = {
+        semanticId: res ? res.semanticId : null,
+        hit: res ? res.hit : null,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        dragging: false,
+      };
+      if (res && this.activeScene && typeof this.activeScene.onObjectPointerDown === 'function') {
+        this.activeScene.onObjectPointerDown(res.semanticId, res.hit, e);
       }
     });
 
     this.renderer.domElement.addEventListener('pointermove', (e) => {
+      if (this._dragState && this._dragState.semanticId) {
+        const totalDist = Math.hypot(e.clientX - this._dragState.startX, e.clientY - this._dragState.startY);
+        const dx = e.clientX - this._dragState.lastX;
+        const dy = e.clientY - this._dragState.lastY;
+        this._dragState.lastX = e.clientX;
+        this._dragState.lastY = e.clientY;
+        if (totalDist >= 5 && this.activeScene && typeof this.activeScene.onObjectDrag === 'function') {
+          this._dragState.dragging = true;
+          const hitNow = raycastTarget(e.clientX, e.clientY);
+          this.activeScene.onObjectDrag(this._dragState.semanticId, dx, dy, hitNow ? hitNow.hit : this._dragState.hit, e);
+          return;
+        }
+      }
       const res = raycastTarget(e.clientX, e.clientY);
+      this._applyHoverAffordance(res ? res.semanticId : null);
       if (this.activeScene && typeof this.activeScene.onObjectHover === 'function') {
         this.activeScene.onObjectHover(res ? res.semanticId : null, res ? res.hit : null, e);
       }
     });
+
+    const finishPointer = (e) => {
+      if (!this._dragState) return;
+      const ds = this._dragState;
+      this._dragState = null;
+      if (ds.dragging) {
+        if (this.activeScene && typeof this.activeScene.onObjectPointerUp === 'function') {
+          this.activeScene.onObjectPointerUp(ds.semanticId, e);
+        }
+      } else if (ds.semanticId && this.activeScene && typeof this.activeScene.onObjectClick === 'function') {
+        this.activeScene.onObjectClick(ds.semanticId, ds.hit, e);
+      }
+    };
+    this.renderer.domElement.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointerup', finishPointer);
 
     window.addEventListener('keydown', (e) => {
       if (this.activeScene && typeof this.activeScene.onKeyDown === 'function') {
@@ -228,9 +366,12 @@ export class ExperienceRuntime {
     window.__gm = {
       goto: (sceneId, beatId) => this.goto(sceneId, beatId),
       do: (action) => this.doAction(action),
+      setStyle: (styleId) => this.setArtStyle(styleId, { persist: false }),
+      style: () => this.artStyles.styleId,
       state: () => ({
         scene: this.activeSceneId,
         beat: this.activeBeatId,
+        artStyle: this.artStyles.styleId,
         webglRenderer: this.webglRendererString,
         webglVendor: this.webglVendorString,
         fps: this.getFpsStats(),
@@ -242,6 +383,8 @@ export class ExperienceRuntime {
       }),
       objects: () => this.getProjectedObjects(),
       events: () => [...this.events],
+      world: () => this.world.exportSnapshot(),
+      worldDispatch: (actionId, payload) => this.world.dispatch(actionId, payload),
       chapterExport: () => (this.shell ? this.shell.getChapterExport() : null),
     };
   }
@@ -258,7 +401,7 @@ export class ExperienceRuntime {
     if (this.activeScene && typeof this.activeScene.update === 'function') {
       this.activeScene.update(dt, this.elapsed);
     }
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
     requestAnimationFrame(this._loop);
   }
 }

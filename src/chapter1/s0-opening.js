@@ -62,7 +62,7 @@ export function createS0OpeningScene(runtime) {
   }));
   const aoTex = track(createContactShadowTexture());
 
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.48, metalness: 0.04 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.58, metalness: 0.03 });
   const darkWoodMat = new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.56, metalness: 0.04 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xcfa047, roughness: 0.34, metalness: 0.78 });
 
@@ -108,11 +108,17 @@ export function createS0OpeningScene(runtime) {
   deskTrim.position.set(0, 0.74, 0.90);
   root.add(deskTrim);
 
-  // Warm 2800K brushed-brass banker's lamp + clearly visible braided black AC cord sweeping right-back off desk edge (I-0070!)
-  const deskLamp = buildDeskLamp({ shadeColor: 0x1b3f2f, brassMat, lit: true, lightIntensity: 2.0, lightDistance: 3.2 });
+  // Warm 2800K brushed-brass banker's lamp + braided black AC cord routed flat past desk rear edge (z = -0.90) and down!
+  const deskLamp = buildDeskLamp({ shadeColor: 0x1b3f2f, brassMat, lit: true, lightIntensity: 1.85, lightDistance: 3.1 });
   deskLamp.position.set(-0.88, 0.82, -0.26);
   addAoPlane(root, aoTex, -0.88, 0.82, -0.26, 0.26, 0.26, 0.86);
-  addBraidedCable(root, [[-0.80, 0.83, -0.25], [-0.72, 0.826, -0.34], [-0.78, 0.825, -0.68], [-0.82, 0.65, -0.94]], 0.0085, 0x1d1b18);
+  addBraidedCable(root, [
+    [-0.86, 0.828, -0.34],
+    [-0.78, 0.828, -0.56],
+    [-0.81, 0.828, -0.89],
+    [-0.82, 0.805, -0.925],
+    [-0.82, 0.42, -0.935],
+  ], 0.0085, 0x1d1b18);
   root.add(deskLamp);
 
   const archiveBox = buildOakArchiveBox({ woodMat, brassMat, plaqueTex, cardCount: 10 });
@@ -150,7 +156,7 @@ export function createS0OpeningScene(runtime) {
   camera.position.set(0.08, 1.46, 1.88);
   camera.lookAt(0.06, 0.94, 0.04);
 
-  let opened = false;
+  let opened = !runtime.isCapture && Boolean(runtime.world?.getEntity('s0.title_card')?.state?.opened);
   const wbEl = document.getElementById('workbench-bar');
 
   function updateHud() {
@@ -165,9 +171,10 @@ export function createS0OpeningScene(runtime) {
   }
 
   function startChapter() {
-    if (opened) return;
+    if (opened && runtime.activeSceneId !== 'S0') return;
     opened = true;
     hideHoverTooltip();
+    runtime.world?.dispatch('s0.extract_archive_card');
     runtime.audio.play('paper_slide');
     runtime.emit('signal', { signal: 's0_intro_completed' });
     runtime.shell?.markCompleted('S0');

@@ -6,6 +6,7 @@
  * instead of blocking the view with a flat HTML text modal!
  */
 import * as THREE from 'three';
+import { DampedSpring1D } from '../runtime/physics.js';
 import {
   createWoodTexture,
   createPaperGrainTexture,
@@ -56,17 +57,28 @@ export function createS9EpilogueScene(runtime) {
   const floorWoodTex = track(createWoodTexture({ base: '#5a432f', streak: '#3a2a1c', seed: 915 }));
   const wallTex = track(createPaperGrainTexture({ base: '#968b7c', grainStrength: 11 }));
   const boxPlaqueTex = track(createPlaqueTexture('CHAPTER 1 · GENESIS (FILED)', { bg: '#32281c', fg: '#f2e4bd', border: '#c49f55' }));
-  const doorPlaqueTex = track(createPlaqueTexture('CHAPTER 2 · PROMISE — "old ideas are new"', { bg: '#2e3840', fg: '#f4e6c2', border: '#cfa455' }));
+  const doorPlaqueTex = track(createPlaqueTexture('CHAPTER 2 · PROMISE — "Old ideas are new."', { bg: '#2e3840', fg: '#f4e6c2', border: '#cfa455' }));
+  const s5Carried = !runtime.isCapture && runtime.world?.getSceneSnapshot('S5')
+    ? runtime.world.getEntity('s9.xor_card')?.state?.last_weights
+    : null;
   const xorCardTex = track(createCardTexture({
     title: 'UNFILED CARD · 1969',
     subtitle: 'TWO-SPOT PROBLEM (XOR)',
-    lines: [
-      '● ○  and  ○ ●  -> YES',
-      '○ ○  and  ● ●  -> NO',
-      '',
-      '"Are they two different colors?"',
-      'Carry into Chapter 2: PROMISE',
-    ],
+    lines: s5Carried
+      ? [
+          '● ○  and  ○ ●  -> YES',
+          '○ ○  and  ● ●  -> NO',
+          `Last S5 bench: w1=${s5Carried.w1.toFixed(1)}, w2=${s5Carried.w2.toFixed(1)}, b=${s5Carried.bias.toFixed(1)}`,
+          '"Are they two different colors?"',
+          'Carry into Chapter 2: PROMISE',
+        ]
+      : [
+          '● ○  and  ○ ●  -> YES',
+          '○ ○  and  ● ●  -> NO',
+          '',
+          '"Are they two different colors?"',
+          'Carry into Chapter 2: PROMISE',
+        ],
     bg: '#efe5cd',
     accent: '#8a392b',
   }));
@@ -87,7 +99,7 @@ export function createS9EpilogueScene(runtime) {
   }));
   const aoTex = track(createContactShadowTexture());
 
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.52 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.60 });
   const doorWoodMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, roughness: 0.56 });
   const doorVertWoodMat = new THREE.MeshStandardMaterial({ map: doorVertWoodTex, roughness: 0.56 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xcfa047, roughness: 0.34, metalness: 0.78 });
@@ -206,10 +218,16 @@ export function createS9EpilogueScene(runtime) {
   desk.position.set(-0.15, 0.78, 0.28);
   desk.receiveShadow = true;
   root.add(desk);
-  const epLamp = buildDeskLamp({ shadeColor: 0x1b3f2f, brassMat, lit: true, lightIntensity: 1.9, lightDistance: 3.0 });
+  const epLamp = buildDeskLamp({ shadeColor: 0x1b3f2f, brassMat, lit: true, lightIntensity: 1.75, lightDistance: 2.9 });
   epLamp.position.set(-1.14, 0.82, 0.02);
   addAoPlane(root, aoTex, -1.14, 0.82, 0.02, 0.24, 0.24, 0.84);
-  addBraidedCable(root, [[-1.06, 0.83, 0.03], [-0.98, 0.826, -0.08], [-1.04, 0.825, -0.34], [-1.08, 0.66, -0.38]], 0.0085, 0x1d1b18);
+  addBraidedCable(root, [
+    [-1.12, 0.828, -0.06],
+    [-1.04, 0.828, -0.20],
+    [-1.05, 0.828, -0.338],
+    [-1.06, 0.805, -0.372],
+    [-1.06, 0.42, -0.382],
+  ], 0.0085, 0x1d1b18);
   root.add(epLamp);
 
   const archiveBox = buildOakArchiveBox({ woodMat, brassMat, plaqueTex: boxPlaqueTex, cardCount: 9 });
@@ -252,9 +270,38 @@ export function createS9EpilogueScene(runtime) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
-  let cardPicked = false;
-  let doorOpened = false;
-  let doorAngleTarget = 0;
+  const savedS9 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S9') : null;
+  let cardPicked = savedS9 ? Boolean(savedS9.cardPicked) : false;
+  let doorOpened = savedS9 ? Boolean(savedS9.doorOpened) : false;
+  // Heavy 38kg solid-oak Chapter 2 door hinge spring inertia!
+  const doorSpring = new DampedSpring1D({
+    value: doorOpened ? -1.15 : 0,
+    target: doorOpened ? -1.15 : 0,
+    stiffness: 42,
+    damping: 13.5,
+    mass: 1.6,
+  });
+
+  function persistS9() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S9', { cardPicked, doorOpened });
+  }
+
+  if (cardPicked) {
+    cardPosT.set(0.32, 1.14, 0.78);
+    xorCardGroup.position.copy(cardPosT);
+  }
+  if (doorOpened) {
+    doorPivot.rotation.y = -1.15;
+    camPosT.set(0.28, 1.48, 1.15);
+    camLookT.set(0.35, 1.34, -2.5);
+    camPos.copy(camPosT);
+    camLook.copy(camLookT);
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    cardPosT.set(0.64, 1.16, 0.34);
+    xorCardGroup.position.copy(cardPosT);
+  }
 
   const wbEl = document.getElementById('workbench-bar');
 
@@ -268,7 +315,7 @@ export function createS9EpilogueScene(runtime) {
           : '全章卡片均已归档，只有桌前这张 1969 年两点卡尚悬而未决。点击拾起它，再推开第二章 PROMISE 的门。',
       status: doorOpened
         ? '✓ 第一章《GENESIS》全流程体验完成 · 已携带 1969 两点卡迈向第二章 PROMISE（按 [Tab] 可重访任意幕）'
-        : `1969 两点卡：${cardPicked ? '已拿在手中' : '待拾起'} | 第二章之门：待推开`,
+        : `1969 两点卡：${cardPicked ? '已拿在手中' : '待拾起'} | 第二章之门：待推开${s5Carried ? ` | 保留自 S5 旋钮 (${s5Carried.w1.toFixed(1)}, ${s5Carried.w2.toFixed(1)}, ${s5Carried.bias.toFixed(1)})` : ''}`,
       buttons: doorOpened
         ? [{ act: 'open_archive', label: '[Tab] 打开橡木索引卡片匣重访任意幕', cls: 'wb-primary' }]
         : [
@@ -282,7 +329,9 @@ export function createS9EpilogueScene(runtime) {
     hideHoverTooltip();
     cardPicked = true;
     cardPosT.set(0.32, 1.14, 0.78);
+    runtime.world?.dispatch('s9.pick_xor_card');
     runtime.audio.play('card_place');
+    persistS9();
     updateHud();
     return { ok: true };
   }
@@ -291,14 +340,21 @@ export function createS9EpilogueScene(runtime) {
     hideHoverTooltip();
     if (!cardPicked) pickCard();
     doorOpened = true;
-    doorAngleTarget = -1.15;
+    doorSpring.target = -1.15;
+    doorSpring.impulse(-0.6);
+    if (runtime.isCapture) {
+      doorSpring.snap(-1.15);
+      doorPivot.rotation.y = -1.15;
+    }
     // Glide warmly toward the open sunlit Chapter 2 threshold while carrying the two-spot card!
     camPosT.set(0.28, 1.48, 1.15);
     camLookT.set(0.35, 1.34, -2.5);
     cardPosT.set(0.64, 1.16, 0.34);
+    runtime.world?.dispatch('s9.open_chapter2_door');
     runtime.audio.play('door_open');
     runtime.emit('signal', { signal: 's9_chapter1_completed', xor_card_carried: true });
     runtime.shell?.markCompleted('S9', { xor_card_carried: true });
+    persistS9();
     updateHud();
     return { ok: true, xor_card_carried: true };
   }
@@ -348,8 +404,8 @@ export function createS9EpilogueScene(runtime) {
     },
     update(dt) {
       const a = Math.min(1, dt * 4.2);
-      doorPivot.rotation.y += (doorAngleTarget - doorPivot.rotation.y) * a;
-      doorGlowLight.intensity += ((doorOpened ? 3.8 : 0.0) - doorGlowLight.intensity) * a;
+      doorPivot.rotation.y = doorSpring.step(dt);
+      doorGlowLight.intensity += ((doorOpened ? 4.2 : 2.6) - doorGlowLight.intensity) * a;
       xorCardGroup.position.lerp(cardPosT, Math.min(1, dt * 6));
       camPos.lerp(camPosT, a);
       camLook.lerp(camLookT, a);
@@ -357,9 +413,16 @@ export function createS9EpilogueScene(runtime) {
       camera.lookAt(camLook);
     },
     getState() {
-      return { beat: 's9.b01', cardPicked, doorOpened, xor_card_carried: doorOpened };
+      return {
+        beat: 's9.b01',
+        cardPicked,
+        doorOpened,
+        xor_card_carried: doorOpened,
+        carriedS5Weights: s5Carried ? { ...s5Carried } : null,
+      };
     },
     dispose() {
+      persistS9();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();

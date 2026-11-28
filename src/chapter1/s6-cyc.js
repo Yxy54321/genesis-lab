@@ -10,6 +10,7 @@
  *  - Clean [Enter] state feedback before 3 rules and smooth [Enter] exit back to 1960s Cornell (S7) once >=3 rules typed!
  */
 import * as THREE from 'three';
+import { DampedSpring1D, FallingRigidBody } from '../runtime/physics.js';
 import {
   createWoodTexture,
   createPaperGrainTexture,
@@ -93,8 +94,8 @@ export function createS6CycScene(runtime) {
   scene.add(deskAccent);
 
   const woodTex = track(createWoodTexture({ base: '#8e6742', streak: '#5e4125', seed: 606 }));
-  // Authentic 1980s Austin corporate office matte putty-taupe Formica laminate desktop (visually differentiates 1980s from 1960s oak, I-0067!)
-  const deskLaminateTex = track(createPaperGrainTexture({ base: '#c0b8a8', grainStrength: 6 }));
+  // Authentic 1980s Austin corporate matte olive-charcoal Formica desktop (#747872) — strong tonal anchor vs cream rule cards & mugs!
+  const deskLaminateTex = track(createPaperGrainTexture({ base: '#747872', grainStrength: 8 }));
   const wallTex = track(createPaperGrainTexture({ base: '#d9d3c5', grainStrength: 9 }));
   const corkTex = track(createPaperGrainTexture({ base: '#9e764e', grainStrength: 18 }));
   const q19Tex = track(createCardTexture({
@@ -263,25 +264,39 @@ export function createS6CycScene(runtime) {
   const counterProps = new THREE.Group();
   root.add(counterProps);
 
-  // 1. Iced Coffee Glass with Ice Cubes & Striped Straw ('hot' counterexample!)
+  // 1. Clear Translucent Iced Coffee Glass + Dark Amber Brew + Ice Cubes + Striped Straw + Grounded AO Shadow!
   const icedGlass = new THREE.Group();
   icedGlass.position.set(-0.88, 0.82, 0.02);
-  const glassMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.048, 0.038, 0.16, 20),
-    new THREE.MeshStandardMaterial({ color: 0x7a5133, roughness: 0.18, transparent: true, opacity: 0.86 })
+  addAoPlane(icedGlass, aoTex, 0, 0, 0, 0.22, 0.22, 0.86);
+  const icedBrew = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.041, 0.033, 0.118, 22),
+    new THREE.MeshStandardMaterial({ color: 0x3b2112, roughness: 0.14 })
   );
-  glassMesh.position.y = 0.08;
+  icedBrew.position.y = 0.062;
+  icedGlass.add(icedBrew);
+  const glassMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.048, 0.038, 0.162, 24),
+    new THREE.MeshStandardMaterial({ color: 0xdce8ec, roughness: 0.12, metalness: 0.08, transparent: true, opacity: 0.34 })
+  );
+  glassMesh.position.y = 0.082;
   glassMesh.castShadow = true;
   icedGlass.add(glassMesh);
-  const iceMat = new THREE.MeshStandardMaterial({ color: 0xdff2fa, roughness: 0.15 });
-  for (const [ix, iy, iz] of [[-0.015, 0.135, 0.01], [0.016, 0.145, -0.01], [0, 0.12, 0.015]]) {
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.024), iceMat);
+  const glassRim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.048, 0.003, 8, 24),
+    new THREE.MeshStandardMaterial({ color: 0xeef6fa, roughness: 0.15, transparent: true, opacity: 0.65 })
+  );
+  glassRim.rotation.x = Math.PI / 2;
+  glassRim.position.y = 0.162;
+  icedGlass.add(glassRim);
+  const iceMat = new THREE.MeshStandardMaterial({ color: 0xe6f6fc, roughness: 0.12, transparent: true, opacity: 0.78 });
+  for (const [ix, iy, iz] of [[-0.015, 0.124, 0.01], [0.016, 0.132, -0.01], [0, 0.114, 0.014]]) {
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.023, 0.023), iceMat);
     cube.position.set(ix, iy, iz);
     cube.rotation.set(0.4, 0.5, 0.3);
     icedGlass.add(cube);
   }
   const straw = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.005, 0.005, 0.22, 8),
+    new THREE.CylinderGeometry(0.005, 0.005, 0.22, 10),
     new THREE.MeshStandardMaterial({ color: 0xb8382c, roughness: 0.4 })
   );
   straw.position.set(0.018, 0.14, 0);
@@ -290,9 +305,10 @@ export function createS6CycScene(runtime) {
   icedGlass.visible = false;
   counterProps.add(icedGlass);
 
-  // 2. Authentic 1980s Handleless White Styrofoam Office Cup ('handle' counterexample — zero 1990s kraft sleeve!)
+  // 2. Authentic 1980s Handleless White Styrofoam Office Cup + Grounded AO Shadow!
   const paperCup = new THREE.Group();
   paperCup.position.set(-0.56, 0.82, -0.10);
+  addAoPlane(paperCup, aoTex, 0, 0, 0, 0.20, 0.20, 0.86);
   const foamMat = new THREE.MeshStandardMaterial({ color: 0xf0ede6, roughness: 0.88 });
   const pBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.032, 0.115, 20), foamMat);
   pBody.position.y = 0.058;
@@ -396,29 +412,41 @@ export function createS6CycScene(runtime) {
   retLever.position.set(-0.29, 0.218, -0.055);
   retLever.rotation.y = 0.28;
   carriageGroup.add(retLever);
-  addBraidedCable(root, [[-0.04, 0.85, -0.14], [0.02, 0.825, -0.48], [0.08, 0.78, -0.68]], 0.008, 0x262523);
+  addBraidedCable(root, [
+    [-0.04, 0.85, -0.14],
+    [0.02, 0.828, -0.44],
+    [0.05, 0.828, -0.632],
+    [0.06, 0.805, -0.668],
+    [0.06, 0.42, -0.678],
+  ], 0.008, 0x262523);
   const paper = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.006), new THREE.MeshStandardMaterial({ map: q20Tex, roughness: 0.9 }));
   paper.position.set(0, 0.295, -0.125);
   paper.rotation.x = -0.16;
   carriageGroup.add(paper);
   twGroup.add(carriageGroup);
-  // 3 staggered rows of sculpted retro keycaps with dark engraved character legends + wide spacebar!
-  const keyRows = ['QWERTYUIOP', 'ASDFGHJKL;', 'ZXCVBNM,.'];
-  for (let r = 0; r < 3; r++) {
+  // 4 dense staggered rows of sculpted 1980s IBM-Selectric-style charcoal beveled keycaps + wide spacebar!
+  const darkKeyMat = new THREE.MeshStandardMaterial({ color: 0x2a2e32, roughness: 0.46 });
+  const keyLegendMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.65 });
+  const keyRows = ['1234567890-', 'QWERTYUIOP', 'ASDFGHJKL;', 'ZXCVBNM,.'];
+  for (let r = 0; r < 4; r++) {
     const rowStr = keyRows[r];
-    const xStart = -0.20 + r * 0.014;
+    const xStart = -0.205 + r * 0.011;
     for (let col = 0; col < rowStr.length; col++) {
-      const k = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.018, 14), keyMat);
-      k.position.set(xStart + col * 0.044, 0.112 - r * 0.010, 0.042 + r * 0.042);
-      const legend = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.002, 8), keyPlatenMat);
-      legend.position.y = 0.0095;
+      const k = new THREE.Mesh(new THREE.BoxGeometry(0.029, 0.016, 0.026), darkKeyMat);
+      k.position.set(xStart + col * 0.039, 0.118 - r * 0.009, 0.030 + r * 0.034);
+      const legend = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.002, 0.009), keyLegendMat);
+      legend.position.y = 0.0085;
       k.add(legend);
       twGroup.add(k);
     }
   }
-  const spacebar = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.016, 0.026), keyMat);
-  spacebar.position.set(0, 0.084, 0.172);
+  const spacebar = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.015, 0.024), darkKeyMat);
+  spacebar.position.set(0, 0.082, 0.168);
   twGroup.add(spacebar);
+  // Generous unified invisible click pad covering keys, chassis, platen & paper so clicking typewriter never misses!
+  const twHit = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.42, 0.50), hitMat);
+  twHit.position.set(0, 0.21, -0.01);
+  twGroup.add(twHit);
   root.add(twGroup);
   runtime.registerObject('s6.typewriter', twGroup, { era: '1985', provenance: 'adaptation' });
 
@@ -438,12 +466,34 @@ export function createS6CycScene(runtime) {
   camera.position.set(-0.02, 1.56, 1.72);
   camera.lookAt(0.02, 1.00, -0.08);
 
+  const savedS6 = !runtime.isCapture ? runtime.world?.getSceneSnapshot('S6') : null;
   const typedKeys = new Set();
   const flyingCards = [];
+  const fallingProps = [];
   let counterCount = 0;
-  let carriageKick = 0;
-  let cupTiltTarget = 0;
-  let lastCounterNote = '点击咖啡杯/打字机或按数字键，手写一条“喝咖啡”常识规则，看 3D 桌面瞬间冒出什么反例！';
+  const carriageSpring = new DampedSpring1D({ value: 0, target: 0, stiffness: 260, damping: 18, mass: 0.35 });
+  const cupTiltSpring = new DampedSpring1D({ value: 0, target: 0, stiffness: 95, damping: 11, mass: 0.45 });
+  let spillScale = 0.15;
+  let lastCounterNote = savedS6?.lastCounterNote || '点击咖啡杯/打字机或按数字键，手写一条“喝咖啡”常识规则，看 3D 桌面瞬间冒出什么反例！';
+
+  function persistS6() {
+    if (runtime.isCapture || !runtime.world) return;
+    runtime.world.saveSceneSnapshot('S6', {
+      typedKeys: Array.from(typedKeys),
+      lastCounterNote,
+    });
+  }
+
+  function dropCounterProp(mesh, restitution = 0.28, instant = false) {
+    mesh.visible = true;
+    if (instant || runtime.isCapture || runtime.shell?.settings?.reducedMotion) {
+      mesh.position.y = 0.82;
+      return;
+    }
+    const body = new FallingRigidBody({ y: 1.24, vy: -0.35, floorY: 0.82, gravity: 9.81, restitution });
+    mesh.position.y = body.y;
+    fallingProps.push({ mesh, body });
+  }
 
   function spawnDeckCard(title, sub, lines, isCounter, delayIdx = 0) {
     const tex = track(createCardTexture({
@@ -466,14 +516,17 @@ export function createS6CycScene(runtime) {
     mesh.rotation.y = ((idx * 37) % 100 - 50) * 0.009;
     mesh.castShadow = true;
     pileGroup.add(mesh);
+    runtime.artStyles?.styleSubtree?.(mesh);
 
     if (runtime.isCapture || runtime.shell?.settings?.reducedMotion) {
       mesh.position.copy(targetPos);
     } else {
-      // Launch physically out of the typewriter carriage onto the overflowing desk pile!
+      // Launch physically out of the typewriter carriage onto the overflowing desk pile (disable raycast mid-flight!)
       const startPos = new THREE.Vector3(-0.62, 0.34, -0.06);
       mesh.position.copy(startPos);
-      flyingCards.push({ mesh, start: startPos, end: targetPos, t: -delayIdx * 0.16 });
+      const origRaycast = mesh.raycast;
+      mesh.raycast = () => {};
+      flyingCards.push({ mesh, origRaycast, start: startPos, end: targetPos, t: -delayIdx * 0.16 });
     }
 
     // Also pin select counterexample cards onto the corkboard behind the desk so the wall visibly floods red!
@@ -497,12 +550,14 @@ export function createS6CycScene(runtime) {
       pinCard.position.set(px, py, 0.035 + counterCount * 0.001);
       pinCard.rotation.z = ((counterCount * 19) % 10 - 5) * 0.018;
       boardGroup.add(pinCard);
+      runtime.artStyles?.styleSubtree?.(pinCard);
       const tack = new THREE.Mesh(
         new THREE.SphereGeometry(0.010, 8, 6),
         new THREE.MeshStandardMaterial({ color: 0xc23b2b, roughness: 0.35 })
       );
       tack.position.set(px, py + 0.068, 0.044 + counterCount * 0.001);
       boardGroup.add(tack);
+      runtime.artStyles?.styleSubtree?.(tack);
     }
   }
 
@@ -526,7 +581,7 @@ export function createS6CycScene(runtime) {
     });
   }
 
-  function typeRule(ruleKey) {
+  function typeRule(ruleKey, { hydrate = false } = {}) {
     hideHoverTooltip();
     const rule = CYC_RULES.find((r) => r.key === ruleKey);
     if (!rule) return { ok: false };
@@ -536,30 +591,57 @@ export function createS6CycScene(runtime) {
       return { ok: false, reason: 'duplicate' };
     }
     typedKeys.add(ruleKey);
-    carriageKick = 0.09;
-    runtime.audio.play('typewriter_clack');
+    if (!hydrate) {
+      carriageSpring.impulse(2.2);
+      runtime.audio.play('typewriter_clack');
+      runtime.world?.dispatch('s6.type_rule', { rule_key: ruleKey, counters_added: rule.counters.length });
+    }
 
-    // Trigger physical 3D counterexample prop immediately on the desk!
-    if (ruleKey === 'hot') icedGlass.visible = true;
-    else if (ruleKey === 'handle') paperCup.visible = true;
-    else if (ruleKey === 'tilt') { cupTiltTarget = 0.72; spillRing.visible = true; }
-    else if (ruleKey === 'liquid') emptyMug.visible = true;
-    else if (ruleKey === 'table') thermos.visible = true;
-    else if (ruleKey === 'sip') espresso.visible = true;
+    // Trigger physical 3D counterexample prop with FallingRigidBody gravity + bounce restitution!
+    if (ruleKey === 'hot') dropCounterProp(icedGlass, 0.24, hydrate);
+    else if (ruleKey === 'handle') dropCounterProp(paperCup, 0.34, hydrate);
+    else if (ruleKey === 'tilt') {
+      cupTiltSpring.target = 0.72;
+      if (hydrate || runtime.isCapture) {
+        cupTiltSpring.snap(0.72);
+        mugPivot.rotation.z = 0.72;
+        spillScale = 1.0;
+      } else {
+        cupTiltSpring.impulse(2.8);
+        spillScale = 0.20;
+      }
+      spillRing.scale.set(spillScale, 1, spillScale);
+      spillRing.visible = true;
+    } else if (ruleKey === 'liquid') dropCounterProp(emptyMug, 0.26, hydrate);
+    else if (ruleKey === 'table') dropCounterProp(thermos, 0.22, hydrate);
+    else if (ruleKey === 'sip') dropCounterProp(espresso, 0.30, hydrate);
 
+    const prevCapture = runtime.isCapture;
+    if (hydrate) runtime.isCapture = true;
     spawnDeckCard(rule.cardTitle, `CYC ENTRY #${typedKeys.size + 2}`, ['Hand-coded rule accepted...'], false, 0);
     rule.counters.forEach((cLine, i) => {
       counterCount += 1;
       spawnDeckCard(`EXCEPTION #${counterCount}`, `Breaks: ${rule.cardTitle}`, [cLine], true, i + 1);
-      if (i === 0) runtime.audio.play('paper_slide');
+      if (!hydrate && i === 0) runtime.audio.play('paper_slide');
     });
-    lastCounterNote = `${rule.propDesc}（引爆 ${rule.counters.length} 条反例）`;
-    if (typedKeys.size >= 3) {
-      runtime.emit('signal', { signal: 's6_rule_explosion_experienced', rules: typedKeys.size, counters: counterCount });
-      runtime.shell?.markCompleted('S6', { rulesTyped: typedKeys.size, counters: counterCount });
+    if (hydrate) runtime.isCapture = prevCapture;
+
+    if (!hydrate) {
+      lastCounterNote = `${rule.propDesc}（引爆 ${rule.counters.length} 条反例）`;
+      if (typedKeys.size >= 3) {
+        runtime.emit('signal', { signal: 's6_rule_explosion_experienced', rules: typedKeys.size, counters: counterCount });
+        runtime.shell?.markCompleted('S6', { rulesTyped: typedKeys.size, counters: counterCount });
+      }
+      persistS6();
+      updateHud();
     }
-    updateHud();
     return { ok: true, rules: typedKeys.size, counters: counterCount };
+  }
+
+  // Hydrate persisted Austin Cyc desk state (all typed rules, spilled mug & counterexample props) on Tab revisit!
+  if (savedS6?.typedKeys?.length) {
+    for (const k of savedS6.typedKeys) typeRule(k, { hydrate: true });
+    lastCounterNote = savedS6.lastCounterNote || lastCounterNote;
   }
 
   const wbEl = document.getElementById('workbench-bar');
@@ -582,7 +664,10 @@ export function createS6CycScene(runtime) {
         typeRule('hot');
         typeRule('handle');
         typeRule('tilt');
-        mugPivot.rotation.z = cupTiltTarget;
+        cupTiltSpring.snap(0.72);
+        mugPivot.rotation.z = 0.72;
+        spillScale = 1.0;
+        spillRing.scale.set(1, 1, 1);
       }
       updateHud();
       renderer.render(scene, camera);
@@ -590,8 +675,12 @@ export function createS6CycScene(runtime) {
     onObjectClick(semanticId) {
       if (semanticId === 's6.typewriter' || semanticId === 's6.coffee_cup' || semanticId === 's6.rule_cards_pile') {
         const next = CYC_RULES.find((r) => !typedKeys.has(r.key));
-        if (next) typeRule(next.key);
-        else runtime.shell?.gotoScene('S7');
+        if (next) {
+          typeRule(next.key);
+        } else {
+          lastCounterNote = '全部 6 条“喝咖啡”规则与反例已填满桌台！可按 [Enter] 或点底部按钮返回 1960 年代末康奈尔（S7）。';
+          updateHud();
+        }
       }
     },
     onObjectHover(semanticId, _hit, ev) {
@@ -616,9 +705,19 @@ export function createS6CycScene(runtime) {
       return { ok: false };
     },
     update(dt) {
-      carriageKick *= Math.max(0, 1 - dt * 10);
-      carriageGroup.position.x = carriageKick;
-      mugPivot.rotation.z += (cupTiltTarget - mugPivot.rotation.z) * Math.min(1, dt * 6);
+      carriageGroup.position.x = Math.max(-0.10, Math.min(0.10, carriageSpring.step(dt)));
+      mugPivot.rotation.z = Math.max(0, Math.min(0.95, cupTiltSpring.step(dt)));
+      if (spillRing.visible && spillScale < 1.0) {
+        spillScale = Math.min(1.0, spillScale + dt * 1.45);
+        spillRing.scale.set(spillScale, 1, spillScale);
+      }
+      // Step gravity + restitution bounce physics for freshly dropped 3D counterexample props!
+      for (let i = fallingProps.length - 1; i >= 0; i--) {
+        const fp = fallingProps[i];
+        const st = fp.body.step(dt);
+        fp.mesh.position.y = st.y;
+        if (st.resting) fallingProps.splice(i, 1);
+      }
 
       for (let i = flyingCards.length - 1; i >= 0; i--) {
         const fc = flyingCards[i];
@@ -627,7 +726,10 @@ export function createS6CycScene(runtime) {
         const p = Math.min(1, fc.t);
         fc.mesh.position.lerpVectors(fc.start, fc.end, p);
         fc.mesh.position.y += Math.sin(p * Math.PI) * 0.24;
-        if (p >= 1) flyingCards.splice(i, 1);
+        if (p >= 1) {
+          if (fc.origRaycast) fc.mesh.raycast = fc.origRaycast;
+          flyingCards.splice(i, 1);
+        }
       }
     },
     getState() {
@@ -635,9 +737,17 @@ export function createS6CycScene(runtime) {
       topWorld.project(camera);
       const h = renderer.domElement.clientHeight || window.innerHeight || 900;
       const corkboardTopPx = Math.round((-topWorld.y * 0.5 + 0.5) * h);
-      return { beat: 's6.b01', rulesTyped: typedKeys.size, counterCount, corkboardTopPx };
+      return {
+        beat: 's6.b01',
+        rulesTyped: typedKeys.size,
+        typedKeys: Array.from(typedKeys),
+        mugSpilled: typedKeys.has('tilt'),
+        counterCount,
+        corkboardTopPx,
+      };
     },
     dispose() {
+      persistS6();
       if (wbEl) wbEl.removeEventListener('click', onUiClick);
       hideHoverTooltip();
       for (const d of disposables) d?.dispose?.();
